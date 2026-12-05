@@ -8,6 +8,7 @@ class User(AbstractUser):
         COORDINATION = "COORDINATION", "Coordination"
         ACCUEIL = "ACCUEIL", "Accueil (contrôle des badges)"
         AWARDS = "AWARDS", "Équipe Awards (candidatures uniquement)"
+        FINANCE = "FINANCE", "Finance (factures, paiements, reçus)"
         MEMBER = "MEMBER", "Membre"
 
     email = models.EmailField("email", unique=True)

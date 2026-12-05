@@ -24,6 +24,7 @@ from apps.events import bc_api as bcx
 from apps.events import guests_api as gst
 from apps.core import drafts_api as drf
 from apps.charters import api as chx
+from apps.billing import api as bil
 from apps.campaigns import api as cp
 admin.site.site_header = "Urban Hub Connect · Coordination"
 admin.site.site_title = "Urban Hub Connect"
@@ -31,7 +32,7 @@ admin.site.index_title = "Tableau de bord de la Coordination"
 
 def robots(request):
     # Pages privées (badges, désinscription, espaces réservés) : jamais indexées.
-    private = "".join(f"Disallow: {p}\n" for p in ("/admin/", "/api/", "/badge/", "/suivi/", "/invites/", "/charte/", "/desinscription/", "/coordination", "/espace-membres"))
+    private = "".join(f"Disallow: {p}\n" for p in ("/admin/", "/api/", "/badge/", "/suivi/", "/invites/", "/charte/", "/facture/", "/desinscription/", "/coordination", "/espace-membres"))
     body = f"User-agent: *\nAllow: /\n{private}\nSitemap: {settings.SITE_URL}/sitemap.xml\n"
     return HttpResponse(body, content_type="text/plain")
 
@@ -123,6 +124,18 @@ urlpatterns = [
     path("api/chartes/<str:token>/papier/", chx.paper, name="charter-paper"),
     path("api/chartes/<str:token>/nouveau-lien/", chx.renew, name="charter-renew"),
     path("api/coordination/chartes/", chx.board, name="coord-charters"),
+    # Facturation : factures, paiements, reçus (Coordination et rôle Finance) ; page publique de la facture
+    path("api/coordination/facturation/", bil.board, name="billing"),
+    path("api/coordination/facturation/export.csv", bil.export, name="billing-export"),
+    path("api/coordination/facturation/journal/", bil.journal, name="billing-journal"),
+    path("api/coordination/facturation/factures/<int:pk>/", bil.invoice_detail, name="billing-invoice"),
+    path("api/coordination/facturation/factures/<int:pk>/<str:action>/", bil.invoice_action, name="billing-invoice-action"),
+    path("api/coordination/facturation/paiements/<int:pk>/rembourser/", bil.payment_refund, name="billing-refund"),
+    path("api/coordination/facturation/recus/<int:pk>/<str:action>/", bil.receipt_action, name="billing-receipt-action"),
+    path("api/coordination/facturation/fichier/<str:kind>/<int:pk>/", bil.staff_file, name="billing-file"),
+    path("api/factures/<str:token>/", bil.public_invoice, name="invoice-public"),
+    path("api/factures/<str:token>/facture.pdf", bil.public_file, name="invoice-public-pdf"),
+    path("api/factures/<str:token>/recus/<str:number>.pdf", bil.public_file, name="invoice-public-receipt"),
     path("api/coordination/chartes/<int:pk>/fichier/<str:which>/", chx.file, name="coord-charter-file"),
     path("api/coordination/chartes/<int:pk>/<str:name>/", chx.action, name="coord-charter-action"),
     path("api/brouillons/<str:token>/", drf.load, name="draft-load"),

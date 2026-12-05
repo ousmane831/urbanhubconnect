@@ -60,6 +60,14 @@ class SiteSettings(models.Model):
     charter_countersign_image = models.ImageField("Chartes : signature du réseau (image)", upload_to="settings/", blank=True,
                                                   storage=_private_storage,
                                                   help_text="Signature numérique fournie par la Coordination, apposée à la contre-signature.")
+    billing_issuer = models.TextField(
+        "factures : émetteur et mentions légales", blank=True,
+        help_text="Nom de la structure porteuse, adresse, NINEA, RCCM… : repris sur chaque facture et chaque reçu.")
+    billing_bank_details = models.TextField("factures : coordonnées bancaires (RIB)", blank=True)
+    online_payment_enabled = models.BooleanField(
+        "paiement en ligne Orange Money / Wave activé", default=False,
+        help_text="À cocher seulement quand le prestataire de paiement est branché et testé. Sinon, le bouton « Payer » est masqué.")
+    billing_recap_sent_on = models.DateField(null=True, blank=True, editable=False)
     payment_instructions = models.TextField("modalités de paiement de la cotisation", blank=True,
                                             help_text="Texte envoyé avec le bulletin d'adhésion (virement, Wave, Orange Money…).")
 

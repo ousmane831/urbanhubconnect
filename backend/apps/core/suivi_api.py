@@ -62,7 +62,11 @@ def tracking(request, token):
     email = dossiers.email_from(token)
     if not email:
         return Response({"detail": EXPIRED}, status=410)
-    return Response({"email": _mask(email), "dossiers": [dossiers.public_row(o) for o in dossiers.find(email)]})
+    from apps.billing.models import Invoice
+    from apps.billing.services import pay_url
+    invoices = [{"number": i.display_number, "object": i.object, "status_label": i.get_status_display(), "due_fcfa": i.due_fcfa(),
+                 "url": pay_url(i)} for i in Invoice.objects.filter(payer_email__iexact=email).exclude(status="cancelled")]
+    return Response({"email": _mask(email), "dossiers": [dossiers.public_row(o) for o in dossiers.find(email)], "invoices": invoices})
 
 
 @public(["POST"])

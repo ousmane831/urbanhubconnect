@@ -1,10 +1,11 @@
-import { ExternalLink, FileSignature, FileText, Handshake, Inbox, LayoutDashboard, LogOut, Megaphone, ScanLine, type LucideIcon } from "lucide-react";
+import { ExternalLink, FileSignature, FileText, Handshake, Inbox, Receipt, LayoutDashboard, LogOut, Megaphone, ScanLine, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import logo from "../../assets/logo.png";
 import { Async } from "../../components/ui/Async";
 import { Loading } from "../../components/ui/States";
 import { useAsync } from "../../hooks/useAsync";
 import { coordApi, type Me } from "../../services/coordination";
+import { BillingPanel } from "./BillingPanel";
 import { BusinessConnectPanel } from "./BusinessConnectPanel";
 import { CampaignsPanel } from "./CampaignsPanel";
 import { ChartersPanel } from "./ChartersPanel";
@@ -15,7 +16,7 @@ import { LoginForm } from "./LoginForm";
 import { QueuePanel } from "./QueuePanel";
 
 type Auth = { status: "loading" } | { status: "anon" } | { status: "in"; me: Me };
-export type Tab = "home" | "queue" | "content" | "campaigns" | "bc" | "charters" | "checkin";
+export type Tab = "home" | "queue" | "content" | "campaigns" | "bc" | "charters" | "billing" | "checkin";
 const TABS: { id: Tab; label: string; short: string; icon: LucideIcon }[] = [
   { id: "home", label: "Tableau de bord", short: "Accueil", icon: LayoutDashboard },
   { id: "queue", label: "À traiter", short: "À traiter", icon: Inbox },
@@ -23,9 +24,10 @@ const TABS: { id: Tab; label: string; short: string; icon: LucideIcon }[] = [
   { id: "campaigns", label: "Campagnes", short: "Campagnes", icon: Megaphone },
   { id: "bc", label: "Business Connect", short: "Rendez-vous", icon: Handshake },
   { id: "charters", label: "Chartes", short: "Chartes", icon: FileSignature },
+  { id: "billing", label: "Facturation", short: "Factures", icon: Receipt },
   { id: "checkin", label: "Accueil et badges", short: "Badges", icon: ScanLine },
 ];
-const ROLE_LABEL: Record<string, string> = { ADMIN: "Administrateur", COORDINATION: "Coordination", ACCUEIL: "Accueil", AWARDS: "Équipe Awards" };
+const ROLE_LABEL: Record<string, string> = { ADMIN: "Administrateur", COORDINATION: "Coordination", ACCUEIL: "Accueil", AWARDS: "Équipe Awards", FINANCE: "Finance" };
 
 /** Onglet courant gardé dans l'adresse (?onglet=…) : un rechargement ou un lien partagé rouvre le même écran. */
 function useTab(): [Tab, (t: Tab) => void] {
@@ -49,14 +51,16 @@ const countLabel = (n: number) => (n > 99 ? "99+" : String(n));
 function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
   // Agent d'accueil : uniquement le contrôle des badges (ni dossiers, ni contenus, ni campagnes)
   // Équipe Awards : uniquement les candidatures (onglet « À traiter », file Awards)
-  const reception = me.role === "ACCUEIL", jury = me.role === "AWARDS";
+  // Rôle Finance : uniquement la facturation
+  const reception = me.role === "ACCUEIL", jury = me.role === "AWARDS", finance = me.role === "FINANCE";
   const [chosen, setTab] = useTab();
-  const tab: Tab = reception ? "checkin" : jury ? "queue" : chosen;
-  const tabs = reception ? TABS.filter((t) => t.id === "checkin") : jury ? TABS.filter((t) => t.id === "queue") : TABS;
+  const only: Tab | null = reception ? "checkin" : jury ? "queue" : finance ? "billing" : null;
+  const tab: Tab = only ?? chosen;
+  const tabs = only ? TABS.filter((t) => t.id === only) : TABS;
   const [kind, setKind] = useState(me.role === "AWARDS" ? "awards" : "organizations");
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  const summary = useAsync(() => (reception ? Promise.resolve(null) : coordApi.summary()), [version, reception]);
+  const summary = useAsync(() => (reception || finance ? Promise.resolve(null) : coordApi.summary()), [version, reception, finance]);
   const toHandle = summary.data?.to_handle ?? 0;
   const initials = me.name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "UH";
 
@@ -113,6 +117,7 @@ function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {tab === "campaigns" && <CampaignsPanel />}
           {tab === "bc" && <BusinessConnectPanel />}
           {tab === "charters" && <ChartersPanel />}
+          {tab === "billing" && <BillingPanel />}
           {tab === "checkin" && <CheckInPanel full={!reception} />}
         </main>
       </div>

@@ -32,6 +32,7 @@ export const router = createBrowserRouter([
       { path: "invites/:token", ...lazyPage(() => import("./pages/Invites")) },
       { path: "charte", ...lazyNamed(() => import("./pages/Charter"), "CharterOnSite") },
       { path: "charte/:token", ...lazyPage(() => import("./pages/Charter")) },
+      { path: "facture/:token", ...lazyPage(() => import("./pages/InvoicePage")) },
       { path: "desinscription/:token", ...lazyPage(() => import("./pages/Unsubscribe")) },
       { path: "espace-membres/mot-de-passe", ...lazyPage(() => import("./pages/SetPassword")) },
       { path: "espace-membres/mot-de-passe-oublie", ...lazyPage(() => import("./pages/ForgotPassword")) },

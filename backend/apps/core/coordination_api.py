@@ -94,8 +94,9 @@ def is_awards_team(user):
 
 
 def is_console(user):
-    """Comptes admis dans l'Espace Coordination : Coordination, Accueil (badges) ou Équipe Awards (candidatures)."""
-    return is_reception(user) or is_awards_team(user)
+    """Comptes admis dans l'Espace Coordination : Coordination, Accueil (badges), Équipe Awards (candidatures) ou Finance."""
+    return is_reception(user) or is_awards_team(user) or bool(
+        user and user.is_authenticated and user.is_active and user.role == User.Role.FINANCE)
 
 
 class IsConsole(BasePermission):

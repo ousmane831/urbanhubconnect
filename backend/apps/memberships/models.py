@@ -107,6 +107,7 @@ class Payment(TimeStampedModel):
         WAVE = "wave", "Wave"
         ORANGE = "orange_money", "Orange Money"
         CASH = "especes", "Espèces"
+        CHEQUE = "cheque", "Chèque"
 
     membership = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="payments")
     amount_fcfa = models.PositiveIntegerField("montant (FCFA)")

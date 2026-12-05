@@ -37,7 +37,37 @@ export interface CharterRow {
   has_pdf: boolean; has_paper: boolean;
 }
 
+// ---------- Facturation (Coordination et rôle Finance) ----------
+export interface BillingReceipt { id: number; number: string; kind: string; amount_fcfa: number; final: boolean; issued_at: string; sent: boolean; method: string; replaces: string }
+export interface BillingPayment {
+  id: number; amount_fcfa: number; method: string; status: string; status_label: string; transaction_ref: string; paid_on: string;
+  has_proof: boolean; receipts: BillingReceipt[];
+}
+export interface BillingInvoice {
+  id: number; number: string; kind: string; status: string; status_label: string; payer_name: string; payer_organization: string;
+  payer_email: string; object: string; amount_fcfa: number; paid_fcfa: number; due_fcfa: number; dossier_ref: string; due_date: string | null;
+  issued_at: string; sent: boolean; payments?: BillingPayment[];
+}
+export interface BillingBoard {
+  overview: { paid_today: number; unpaid_count: number; unpaid_fcfa: number; due_soon: number; to_check: number; last_invoice: number };
+  invoices: BillingInvoice[]; statuses: { value: string; label: string }[]; methods: { value: string; label: string }[]; can_read_log: boolean;
+}
+type BillingResult = { detail: string; invoice: BillingInvoice };
+export const billingFileUrl = (kind: "facture" | "recu" | "justificatif", id: number) =>
+  `${import.meta.env.VITE_API_URL ?? "/api"}/coordination/facturation/fichier/${kind}/${id}/`;
+export const billingExportUrl = () => `${import.meta.env.VITE_API_URL ?? "/api"}/coordination/facturation/export.csv`;
+
 export const coordApi = {
+  billing: (status = "", q = "") => api.get<BillingBoard>("/facturation/", { params: { ...(status ? { etat: status } : {}), ...(q ? { q } : {}) } }).then((r) => r.data),
+  billingCreate: (body: Record<string, string>) => api.post<BillingResult>("/facturation/", body).then((r) => r.data),
+  billingInvoice: (id: number) => api.get<BillingInvoice>(`/facturation/factures/${id}/`).then((r) => r.data),
+  billingPay: (id: number, form: FormData) => api.post<BillingResult>(`/facturation/factures/${id}/paiement/`, form).then((r) => r.data),
+  billingInvoiceAct: (id: number, action: "renvoyer" | "annuler", body: Record<string, string> = {}) =>
+    api.post<BillingResult>(`/facturation/factures/${id}/${action}/`, body).then((r) => r.data),
+  billingRefund: (paymentId: number, reason: string) => api.post<BillingResult>(`/facturation/paiements/${paymentId}/rembourser/`, { reason }).then((r) => r.data),
+  billingReceiptAct: (id: number, action: "rectifier" | "renvoyer", body: Record<string, string> = {}) =>
+    api.post<BillingResult>(`/facturation/recus/${id}/${action}/`, body).then((r) => r.data),
+  billingJournal: () => api.get<{ at: string; user: string; action: string; detail: string }[]>("/facturation/journal/").then((r) => r.data),
   charters: (status = "") => api.get<{ rows: CharterRow[]; counts: Record<string, number>; sign_url: string }>("/chartes/", { params: status ? { etat: status } : undefined }).then((r) => r.data),
   charterSend: (body: { kind: string; name: string; email: string; organization: string }) => api.post<{ detail: string }>("/chartes/", body).then((r) => r.data.detail),
   charterAct: (id: number, action: string) => api.post<{ detail: string }>(`/chartes/${id}/${action}/`).then((r) => r.data.detail),

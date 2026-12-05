@@ -64,12 +64,18 @@ export const renewCharter = (token: string) => http.post<{ detail: string }>(`/c
 export const startCharterOnSite = (body: { name: string; email: string; organization: string }) =>
   http.post<{ token: string }>("/chartes/sur-place/", body).then((r) => r.data.token);
 
+export interface PublicInvoice {
+  number: string; kind: string; object: string; payer_name: string; amount: string; paid: string; due: string; due_fcfa: number;
+  status: string; status_label: string; beneficiary: string; bank_details: string; online_payment: boolean;
+  receipts: { number: string; kind: string; amount: string; issued_at: string }[];
+}
+export const getInvoice = (token: string) => http.get<PublicInvoice>(`/factures/${encodeURIComponent(token)}/`).then((r) => r.data);
 export const getGwePlaces = () => http.get<{ limited: boolean; full: boolean }>("/gwe/places/").then((r) => r.data);
 export interface AwardCategoryState { name: string; slug: string; description: string; closes_on: string | null; is_open: boolean }
 export const getAwardCategoryStates = () => http.get<AwardCategoryState[]>("/awards/categories/").then((r) => r.data);
 export const requestTrackingLink = (email: string) => http.post<{ detail: string }>("/suivi/", { email }).then((r) => r.data.detail);
 export const getTracking = (token: string) =>
-  http.get<{ email: string; dossiers: DossierRow[] }>(`/suivi/${encodeURIComponent(token)}/`).then((r) => r.data);
+  http.get<{ email: string; dossiers: DossierRow[]; invoices?: { number: string; object: string; status_label: string; due_fcfa: number; url: string }[] }>(`/suivi/${encodeURIComponent(token)}/`).then((r) => r.data);
 export const cancelDossier = (token: string, d: DossierRow) =>
   http.post<{ detail: string; dossier: DossierRow }>(`/suivi/${encodeURIComponent(token)}/${d.kind}/${d.id}/annuler/`).then((r) => r.data);
 export const completeDossier = (token: string, d: DossierRow, message: string) =>

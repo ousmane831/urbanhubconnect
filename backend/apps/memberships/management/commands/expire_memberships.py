@@ -9,4 +9,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         r = daily_maintenance()
+        from apps.billing.services import send_daily_recap
+        if send_daily_recap():
+            self.stdout.write("Récapitulatif de facturation envoyé à la Coordination.")
         self.stdout.write(self.style.SUCCESS(f"{r['expired']} cotisation(s) échue(s), {r['reminders']} rappel(s) d'échéance envoyé(s)."))

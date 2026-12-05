@@ -160,6 +160,15 @@ export default function Suivi() {
                 <DossierCard key={`${d.kind}-${d.id}`} token={token} d={d}
                   onChange={(nd, msg) => { setRows(list.map((x) => (x.kind === nd.kind && x.id === nd.id ? nd : x))); setNotice(msg); }} />))}
               </ul>)}
+            {!!t.data.invoices?.length && (
+              <section className="card p-5">
+                <h2 className="text-xl">Mes factures et reçus</h2>
+                <ul className="mt-3 divide-y divide-navy/10">{t.data.invoices.map((i) => (
+                  <li key={i.number} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span><span className="font-semibold">Facture n° {i.number}</span> · {i.object} · {i.status_label}</span>
+                    <a href={i.url} className="font-semibold text-green hover:underline">Voir la facture et les reçus</a>
+                  </li>))}</ul>
+              </section>)}
             <p className="text-sm text-navy/60">Besoin d'aide ? <Link to="/suivi#aide" className="link">Formulaire d'assistance</Link></p>
           </>)}
       </Container>

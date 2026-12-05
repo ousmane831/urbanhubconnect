@@ -163,10 +163,13 @@ def _send(to, subject, body):
 
 def send_tracking_link(email):
     """« Retrouver mon dossier » : envoie le lien seulement si au moins un dossier existe. Retourne True si un e-mail est parti."""
+    from apps.billing.models import Invoice
     dossiers = find(email)
-    if not dossiers:
+    invoices = list(Invoice.objects.filter(payer_email__iexact=(email or "").strip()).exclude(status="cancelled")[:10])
+    if not dossiers and not invoices:
         return False
-    lines = "\n".join(f"- {kind_label(o)} · {reference(o)} · {status_label(o)}" for o in dossiers[:10])
+    lines = "\n".join([f"- {kind_label(o)} · {reference(o)} · {status_label(o)}" for o in dossiers[:10]]
+                      + [f"- Facture n° {i.display_number} · {i.get_status_display()}" for i in invoices])
     body = (f"Bonjour,\n\nVoici votre lien personnel pour retrouver vos dossiers du Grand Week-End du Pôle :\n{tracking_url(email)}\n\n"
             f"Ce lien est valable {LINK_DAYS} jours. Dossiers liés à cette adresse :\n{lines}\n\n"
             f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\nUrban Hub Connect\n\n--\n{footer()}")
