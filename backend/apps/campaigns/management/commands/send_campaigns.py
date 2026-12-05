@@ -11,6 +11,10 @@ class Command(BaseCommand):
         # Rappel pratique du Grand Week-End (si la Coordination l'a activé) : envoyé par lots, une seule fois par personne
         from apps.events.badges import send_reminders
         reminded = send_reminders()
+        from apps.charters.services import remind_and_expire
+        charters_reminded, charters_expired = remind_and_expire()
+        if charters_reminded or charters_expired:
+            self.stdout.write(f"Chartes : {charters_reminded} relance(s), {charters_expired} lien(s) expiré(s)")
         if reminded:
             self.stdout.write(f"Rappel du Grand Week-End : {reminded} e-mail(s) envoyé(s)")
         problem = sender.config_problem()

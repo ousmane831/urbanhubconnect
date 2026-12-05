@@ -303,8 +303,12 @@ def send_bulletin(m):
     _require(m, (S.ACCEPTED,))
     if not m.category:
         raise DossierError("Choisissez d'abord la catégorie d'adhésion.")
+    from apps.charters.services import current
     charter = Document.objects.public().filter(category="charter").first()
-    link = f"\nCharte à signer : {settings.SITE_URL}{charter.file.url}\n" if charter else ""
+    if current("network"):  # Charte signée en ligne (cahier des charges du 5 décembre 2026)
+        link = "\nLa Charte du réseau vous est envoyée dans un message distinct, pour signature en ligne.\n"
+    else:
+        link = f"\nCharte à signer : {settings.SITE_URL}{charter.file.url}\n" if charter else ""
     instructions = SiteSettings.load().payment_instructions or "La Coordination vous indiquera les modalités de paiement."
     m.charter_sent_at = timezone.now()
     m.save()

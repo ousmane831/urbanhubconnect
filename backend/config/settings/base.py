@@ -14,7 +14,7 @@ INSTALLED_APPS = [
     "rest_framework", "corsheaders", "django_filters", "drf_spectacular",
     *[f"apps.{a}" for a in (
         "core", "users", "organizations", "directory", "map", "events", "memberships",
-        "partnerships", "news", "press", "newsletter", "contact", "documents", "campaigns")],
+        "partnerships", "news", "press", "newsletter", "contact", "documents", "campaigns", "charters")],
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

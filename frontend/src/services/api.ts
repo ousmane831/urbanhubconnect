@@ -42,6 +42,28 @@ export const saveDraft = (form: string, email: string, data: Record<string, unkn
   http.post<{ detail: string; token: string }>("/brouillons/", { form, email, data, token }).then((r) => r.data);
 export const loadDraft = (token: string) =>
   http.get<{ form: string; data: Record<string, unknown>; token: string }>(`/brouillons/${encodeURIComponent(token)}/`).then((r) => r.data);
+// ---------- Chartes : signature en ligne ----------
+export interface CharterState {
+  title: string; subtitle: string; version: string; published_on: string; kind: "network" | "volunteer"; body: string; formula: string;
+  mention: string; status: "to_sign" | "sent" | "paper" | "signed" | "refused" | "expired"; status_label: string; reference: string;
+  name: string; organization: string; signed_at: string | null; countersigned: boolean;
+}
+const enc = encodeURIComponent;
+export const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
+export const getCharter = (token: string) => http.get<CharterState>(`/chartes/${enc(token)}/`).then((r) => r.data);
+export const charterReadingUrl = (token: string) => `${API_BASE}/chartes/${enc(token)}/lecture.pdf`;
+export const charterSignedUrl = (token: string) => `${API_BASE}/chartes/${enc(token)}/signee.pdf`;
+export const signCharter = (token: string, body: Record<string, unknown>) =>
+  http.post<CharterState & { detail: string }>(`/chartes/${enc(token)}/signer/`, body).then((r) => r.data);
+export const refuseCharter = (token: string) => http.post<CharterState & { detail: string }>(`/chartes/${enc(token)}/refuser/`).then((r) => r.data);
+export const sendCharterPaper = (token: string, file: File) => {
+  const form = new FormData(); form.append("file", file);
+  return http.post<CharterState & { detail: string }>(`/chartes/${enc(token)}/papier/`, form).then((r) => r.data);
+};
+export const renewCharter = (token: string) => http.post<{ detail: string }>(`/chartes/${enc(token)}/nouveau-lien/`).then((r) => r.data.detail);
+export const startCharterOnSite = (body: { name: string; email: string; organization: string }) =>
+  http.post<{ token: string }>("/chartes/sur-place/", body).then((r) => r.data.token);
+
 export const getGwePlaces = () => http.get<{ limited: boolean; full: boolean }>("/gwe/places/").then((r) => r.data);
 export interface AwardCategoryState { name: string; slug: string; description: string; closes_on: string | null; is_open: boolean }
 export const getAwardCategoryStates = () => http.get<AwardCategoryState[]>("/awards/categories/").then((r) => r.data);

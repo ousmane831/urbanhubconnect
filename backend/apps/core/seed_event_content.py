@@ -19,28 +19,35 @@ EVENT_END = datetime(2026, 12, 12, 23, 59, 59, tzinfo=ZoneInfo("Africa/Dakar")) 
 RETIRED_SECTIONS = ["programme-dimanche", "portes-ouvertes", "caravane-verte"]
 UNPUBLISHED_SECTIONS = ["reboisement"]  # masquée (conservée dans l'admin) depuis le cahier des charges du 20 novembre
 KEEP_BODY = {"awards"}  # « Les huit catégories et la grille de notation restent inchangées »
-GALA_TEXT = "Gala du Pôle avec Youssou Ndour. Golden Chic, en partenariat avec The Ground."
+GALA_TEXT = "Gala du Pôle avec Youssou Ndour : Golden Chic, en partenariat avec The Ground."
 
 SECTIONS = [
     ("presentation", "Présentation", """Première édition · 11 et 12 décembre 2026 · The Ground, Diamniadio
 
 Thème de l'édition 2026 : « Deux pôles, un seul élan : faire de nos pôles urbains des territoires de vie et d'opportunités »
 
-Le Grand Week-End du Pôle est le rendez-vous annuel du réseau Urban Hub Connect, organisé avec l'appui de la DGPU. Son édition 2026 marque le lancement officiel du réseau et réunit à The Ground, à Diamniadio, les acteurs des deux territoires du réseau : Diamniadio et le Lac Rose. Le vendredi : ouverture officielle, Forum du Pôle (panels 1 et 2), Village du Pôle et Business Connect. Le samedi : Forum du Pôle (panels 3 et 4), Village du Pôle, Marché du terroir, Talents du Pôle et clôture, puis le Gala du Pôle en soirée.
+Le Grand Week-End du Pôle est le rendez-vous annuel du réseau Urban Hub Connect, organisé avec l'appui de la DGPU. Son édition 2026 marque le lancement officiel du réseau et réunit à The Ground, à Diamniadio, les acteurs des deux territoires du réseau : Diamniadio et le Lac Rose. Le vendredi : ouverture officielle et lancement du réseau, Forum du Pôle (panels 1 et 2), Village du Pôle et Business Connect. Le samedi : Forum du Pôle (panels 3 et 4), Village du Pôle et Marché du terroir, Les Talents du Pôle, la parole aux acteurs du territoire, la restitution et la clôture officielle, puis le Gala du Pôle avec Youssou Ndour.
 
 Nos objectifs : 400 participants · 120 organisations · 150 rendez-vous d'affaires"""),
-    ("programme-vendredi", "Vendredi 11 décembre · The Ground, Diamniadio", """Ouverture | Cérémonie d'ouverture et lancement officiel d'Urban Hub Connect
-Forum | Forum du Pôle · Panel 1 : « Diamniadio et le Lac Rose, de la ville planifiée à la ville habitée : bilan d'étape et priorités à l'horizon 2050 »
-Forum | Forum du Pôle · Panel 2 : « Faire grandir les entreprises du territoire : commandes locales, financement et compétences »
-Village | Village du Pôle : stands des entreprises, institutions, écoles, startups et associations
-Rendez-vous | Business Connect : rendez-vous d'affaires programmés à l'avance"""),
-    ("programme-samedi", "Samedi 12 décembre · The Ground, Diamniadio", """Forum | Forum du Pôle · Panel 3 : « Vivre entre Diamniadio et le Lac Rose : logement, transport, santé et école au quotidien »
-Forum | Forum du Pôle · Panel 4 : « Pôles verts, pôles intelligents : environnement, numérique et intelligence artificielle au service des deux pôles »
-Village | Village du Pôle
-Terroir | Marché du terroir, espaces par commune
-Talents | Talents du Pôle
-Clôture | Clôture du Grand Week-End du Pôle
-Soirée | """ + GALA_TEXT),
+    ("programme-vendredi", "Vendredi 11 décembre 2026", """Vision stratégique, investissement et opportunités économiques
+
+Ouverture | Ouverture officielle et lancement du réseau : accueil des participants et ouverture du Village du Pôle.
+Forum | Forum du Pôle · Panel 1 : « Diamniadio & Lac Rose, cap sur 2050 : des ambitions aux réalisations, quel avenir pour les pôles de la transformation du Sénégal ? » Bilan, enjeux stratégiques et perspectives dans la Vision Sénégal 2050.
+Village | Visite du Village du Pôle : découverte des stands et rencontres institutionnelles. Pause déjeuner et prière du vendredi avant la reprise du Forum.
+Forum | Forum du Pôle · Panel 2 : « Diamniadio & Lac Rose, nouveaux territoires de croissance : quelles opportunités, quels financements et quelles alliances pour entreprendre et investir ? » Investissement, financement des PME, implantation des entreprises et partenariats économiques.
+Rencontres | Business Connect : rencontres professionnelles autour de besoins concrets et de possibilités de collaboration.
+
+Village du Pôle : ouvert aux exposants et visiteurs pendant les deux journées. Toutes les activités se déroulent à The Ground, à Diamniadio."""),
+    ("programme-samedi", "Samedi 12 décembre 2026", """Cadre de vie, innovation, talents et mobilisation territoriale
+
+Forum | Forum du Pôle · Panel 3 : « Bâtir des villes ne suffit pas : comment faire de Diamniadio et du Lac Rose des territoires où l'on choisit de vivre ? » Qualité de vie, services essentiels, proximité et attractivité résidentielle.
+Village | Village du Pôle et Marché du terroir : découverte des produits locaux et des savoir-faire, rencontres avec les exposants.
+Forum | Forum du Pôle · Panel 4 : « Diamniadio & Lac Rose : les nouveaux laboratoires du Sénégal de demain ? » Technologies, talents et innovations au service de la transformation des pôles urbains.
+Talents | Les Talents du Pôle : présentation de projets portés par de jeunes talents et mise en valeur d'initiatives locales.
+Clôture | La parole aux acteurs du territoire : échanges sur les priorités des deux pôles, suivis de la restitution et de la clôture officielle.
+Soirée | """ + GALA_TEXT + """
+
+Village du Pôle : ouvert aux exposants et visiteurs pendant les deux journées. Toutes les activités se déroulent à The Ground, à Diamniadio."""),
     ("awards", "Awards du Pôle", "Les Awards du Pôle distinguent les organisations, projets et personnalités qui contribuent positivement aux deux pôles. Huit catégories :"),
     ("awards-calendrier", "Calendrier et notation", """Candidatures du 2 au 20 novembre 2026 · jury du 23 au 28 novembre · annonce des nominés le 1er décembre · vote du public du 1er au 10 décembre · remise des Awards le samedi 12 décembre
 

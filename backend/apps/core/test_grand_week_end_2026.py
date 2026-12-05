@@ -42,7 +42,7 @@ class SeedTests(Base):
         self.assertTrue({"programme-vendredi", "programme-samedi", "gala", "experiences"} <= slugs)
         self.assertFalse(slugs & {"programme-dimanche", "portes-ouvertes", "caravane-verte", "reboisement"})
         self.assertEqual(e.location, "The Ground, Diamniadio")
-        self.assertIn("Gala du Pôle avec Youssou Ndour. Golden Chic, en partenariat avec The Ground.",
+        self.assertIn("Gala du Pôle avec Youssou Ndour : Golden Chic, en partenariat avec The Ground.",
                       e.sections.get(slug="programme-samedi").body)
 
     def test_no_retired_wording_in_event_texts(self):

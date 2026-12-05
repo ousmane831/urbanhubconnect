@@ -1,6 +1,11 @@
 from django.db import models
 
 
+def _private_storage():
+    from apps.documents.models import private_storage
+    return private_storage()
+
+
 class TimeStampedModel(models.Model):
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     updated_at = models.DateTimeField("modifié le", auto_now=True)
@@ -50,6 +55,11 @@ class SiteSettings(models.Model):
     reminder_text = models.TextField(
         "informations pratiques du rappel", blank=True,
         help_text="Seules les informations pratiques approuvées (accès, accueil…). Le lieu, les dates et le badge sont ajoutés automatiquement.")
+    charter_countersign_name = models.CharField("Chartes : nom du signataire pour le réseau", max_length=150, blank=True)
+    charter_countersign_title = models.CharField("Chartes : qualité du signataire pour le réseau", max_length=150, blank=True)
+    charter_countersign_image = models.ImageField("Chartes : signature du réseau (image)", upload_to="settings/", blank=True,
+                                                  storage=_private_storage,
+                                                  help_text="Signature numérique fournie par la Coordination, apposée à la contre-signature.")
     payment_instructions = models.TextField("modalités de paiement de la cotisation", blank=True,
                                             help_text="Texte envoyé avec le bulletin d'adhésion (virement, Wave, Orange Money…).")
 

@@ -133,8 +133,10 @@ class ComplementTests(Base):
         self.press()
         a = PressAccreditation.objects.get()
         self.staff().post(f"/api/coordination/queue/accreditations/{a.pk}/accept/", {}, format="json")
-        self.assertIn("est acceptée", mail.outbox[-1].body)
-        self.assertIn("/suivi/", mail.outbox[-1].body)
+        decision = next(m for m in mail.outbox if "est acceptée" in m.body)
+        self.assertIn("/suivi/", decision.body)
+        badge = mail.outbox[-1]  # accréditation acceptée : badge « Presse » émis
+        self.assertEqual((badge.to, EventRequest.objects.get(email="j@x.org").badge_category), (["j@x.org"], "press"))
 
 
 class BadgeTests(Base):

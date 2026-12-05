@@ -23,6 +23,7 @@ from apps.events import badge_api as bd
 from apps.events import bc_api as bcx
 from apps.events import guests_api as gst
 from apps.core import drafts_api as drf
+from apps.charters import api as chx
 from apps.campaigns import api as cp
 admin.site.site_header = "Urban Hub Connect · Coordination"
 admin.site.site_title = "Urban Hub Connect"
@@ -30,7 +31,7 @@ admin.site.index_title = "Tableau de bord de la Coordination"
 
 def robots(request):
     # Pages privées (badges, désinscription, espaces réservés) : jamais indexées.
-    private = "".join(f"Disallow: {p}\n" for p in ("/admin/", "/api/", "/badge/", "/suivi/", "/invites/", "/desinscription/", "/coordination", "/espace-membres"))
+    private = "".join(f"Disallow: {p}\n" for p in ("/admin/", "/api/", "/badge/", "/suivi/", "/invites/", "/charte/", "/desinscription/", "/coordination", "/espace-membres"))
     body = f"User-agent: *\nAllow: /\n{private}\nSitemap: {settings.SITE_URL}/sitemap.xml\n"
     return HttpResponse(body, content_type="text/plain")
 
@@ -111,6 +112,19 @@ urlpatterns = [
     path("api/invites/<str:token>/", gst.guests, name="quota-guests"),
     path("api/invites/<str:token>/<int:pk>/retirer/", gst.remove_guest, name="quota-guest-remove"),
     path("api/brouillons/", drf.save, name="draft-save"),
+    # Chartes : signature en ligne
+    path("api/chartes/sur-place/", chx.on_site, name="charter-on-site"),
+    path("api/chartes/sur-place/qr.png", chx.on_site_qr, name="charter-on-site-qr"),
+    path("api/chartes/<str:token>/", chx.detail, name="charter-detail"),
+    path("api/chartes/<str:token>/lecture.pdf", chx.reading_pdf, name="charter-reading"),
+    path("api/chartes/<str:token>/signee.pdf", chx.signed_pdf, name="charter-signed"),
+    path("api/chartes/<str:token>/signer/", chx.sign, name="charter-sign"),
+    path("api/chartes/<str:token>/refuser/", chx.refuse, name="charter-refuse"),
+    path("api/chartes/<str:token>/papier/", chx.paper, name="charter-paper"),
+    path("api/chartes/<str:token>/nouveau-lien/", chx.renew, name="charter-renew"),
+    path("api/coordination/chartes/", chx.board, name="coord-charters"),
+    path("api/coordination/chartes/<int:pk>/fichier/<str:which>/", chx.file, name="coord-charter-file"),
+    path("api/coordination/chartes/<int:pk>/<str:name>/", chx.action, name="coord-charter-action"),
     path("api/brouillons/<str:token>/", drf.load, name="draft-load"),
     path("api/coordination/business-connect/", bcx.board, name="coord-bc"),
     path("api/coordination/business-connect/meetings/", bcx.meeting_create, name="coord-bc-create"),

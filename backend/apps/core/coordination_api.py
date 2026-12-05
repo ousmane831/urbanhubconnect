@@ -374,7 +374,8 @@ def _apply_membership(obj, action, user, data):
             return "Dossier marqué « en cours d'examen »."
         if action == "accept":
             ms.accept(obj)
-            return "Demande acceptée. Envoyez maintenant le bulletin et la Charte."
+            from .acceptance import after_accept
+            return "Demande acceptée. Envoyez maintenant le bulletin d'adhésion." + after_accept(obj)
         if action == "reject":
             return "Demande refusée." + ms.reject(obj)
         if action == "reinstate":
@@ -540,6 +541,9 @@ def _apply(kind, obj, action, user, data=None):
            "incomplete": "Complément demandé."}[status]
     if dossiers.is_dossier(obj) and status != "reviewing":
         msg += " La personne est prévenue par e-mail." if dossiers.notify_decision(obj, note) else " L'e-mail n'a pas pu partir."
+    if status == "accepted":
+        from .acceptance import after_accept
+        msg += after_accept(obj)
     if kind == "suggestions" and status == "accepted" and obj.latitude is not None and obj.longitude is not None:
         MapPlace.objects.create(name=obj.name, category=obj.category, address=obj.address, latitude=obj.latitude,
                                 longitude=obj.longitude, description=obj.description, website=obj.website, phone=obj.phone,

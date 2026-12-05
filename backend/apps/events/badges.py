@@ -374,7 +374,35 @@ def qr_zip(only_new=False):
 
 
 # ---------- Invités d'un quota (table du Gala, partenaire, délégation) ----------
-QUOTA_CATEGORY = {"gala_table": "participant", "partner": "partner", "delegation": "institution"}
+QUOTA_CATEGORY = {"gala_table": "participant", "partner": "partner", "delegation": "institution", "exhibitor": "exhibitor"}
+
+
+def staff_badge(name, email, category, organization="", job_title="", source=None):
+    """Badge émis après validation par la Coordination (presse, délégation, bénévole) : inscription confirmée hors jauge.
+    Une même personne (même nom, même adresse) n'a qu'un badge ; sa catégorie est alors mise à jour."""
+    existing = same_person(name, email)
+    if existing:
+        if existing.badge_category == EventRequest.BadgeCategory.PARTICIPANT and category != existing.badge_category:
+            existing.badge_category = category
+            existing.save(update_fields=["badge_category", "updated_at"])
+            send_badge(existing)
+        return existing
+    r = EventRequest.objects.create(kind=EventRequest.Kind.REGISTRATION, name=name.strip()[:150], email=email.strip(),
+                                    organization=(organization or "").strip()[:200], job_title=(job_title or "").strip()[:150],
+                                    accept_privacy=True, badge_category=category,
+                                    message=f"Badge émis après validation ({source[0]} n° {source[1]})" if source else "")
+    issue(r, force=True)
+    return r
+
+
+def team_quota(kind, holder_name, holder_email, organization, quota):
+    """Quota d'invités créé à la validation (équipe d'un stand, invités d'une délégation) et lien envoyé au contact."""
+    if quota <= 0:
+        return None
+    q = GuestQuota.objects.create(kind=kind, holder_name=holder_name[:150], holder_email=holder_email, organization=organization[:200],
+                                  quota=quota, note="Créé automatiquement à la validation du dossier.")
+    send_quota_link(q)
+    return q
 
 
 def quota_url(q):

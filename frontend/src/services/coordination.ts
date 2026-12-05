@@ -31,7 +31,16 @@ export interface BcMeeting {
 export interface BcBoard { slots: { id: number; label: string; published: boolean }[]; participants: BcParticipant[]; meetings: BcMeeting[] }
 type BcResult = { detail: string; board?: BcBoard };
 
+export interface CharterRow {
+  id: number; reference: string; charter: string; kind: string; name: string; organization: string; email: string; source: string;
+  status: string; status_label: string; sent_at: string | null; signed_at: string | null; reminded: boolean; countersigned: boolean;
+  has_pdf: boolean; has_paper: boolean;
+}
+
 export const coordApi = {
+  charters: (status = "") => api.get<{ rows: CharterRow[]; counts: Record<string, number>; sign_url: string }>("/chartes/", { params: status ? { etat: status } : undefined }).then((r) => r.data),
+  charterSend: (body: { kind: string; name: string; email: string; organization: string }) => api.post<{ detail: string }>("/chartes/", body).then((r) => r.data.detail),
+  charterAct: (id: number, action: string) => api.post<{ detail: string }>(`/chartes/${id}/${action}/`).then((r) => r.data.detail),
   bcBoard: () => api.get<BcBoard>("/business-connect/").then((r) => r.data),
   bcCreate: (body: { first: number; second: number; slot: number; table: string }) => api.post<BcResult>("/business-connect/meetings/", body).then((r) => r.data),
   bcConfirm: (id: number) => api.post<BcResult>(`/business-connect/meetings/${id}/confirm/`).then((r) => r.data),

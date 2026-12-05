@@ -17,3 +17,5 @@ REST_FRAMEWORK = {
         "login": "1000/hour",
     },
 }
+# Fichiers privés des tests (Chartes signées, pièces) : jamais dans le dossier privé réel
+PRIVATE_MEDIA_ROOT = BASE_DIR / "test_media" / "private"

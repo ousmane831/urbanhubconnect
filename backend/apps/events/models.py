@@ -399,6 +399,7 @@ class GuestQuota(models.Model):
         GALA_TABLE = "gala_table", "Table nominative du Gala"
         PARTNER = "partner", "Partenaire (d'après la convention)"
         DELEGATION = "delegation", "Délégation institutionnelle"
+        EXHIBITOR = "exhibitor", "Équipe d'un stand"
 
     kind = models.CharField("type", max_length=12, choices=Kind.choices)
     holder_name = models.CharField("contact", max_length=150)

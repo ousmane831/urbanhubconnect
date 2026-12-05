@@ -123,6 +123,12 @@ function Presentation({ text }: { text: string }) {
 
 /* ---------- Programme : deux onglets et frise horaire lisible sur mobile ---------- */
 
+const PROGRAM_LINKS: { test: RegExp; href: string; label: string }[] = [
+  { test: /Business Connect/, href: "#business-connect", label: "Demander des rendez-vous" },
+  { test: /^(Visite du )?Village du Pôle|^Marché du terroir/, href: "#stands", label: "Demander un stand ou un emplacement" },
+  { test: /Gala du Pôle/, href: "#gala", label: "Parcours Gala" },
+];
+
 function Timeline({ text }: { text: string }) {
   const rows = rowsOf(text);
   if (!rows.length) return <RichText text={text} />;
@@ -144,6 +150,9 @@ function Timeline({ text }: { text: string }) {
                   <p className="mt-1.5 font-semibold leading-snug text-navy">{panel[2]}</p>
                 </div>
               ) : <p className={`mt-1.5 leading-snug sm:mt-0 ${gala ? "font-semibold" : "text-navy/90"}`}>{what}</p>}
+              {(() => { const l = PROGRAM_LINKS.find((x) => x.test.test(what)); return l && (
+                <a href={l.href} className={`mt-2 inline-flex shrink-0 items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline sm:ml-auto sm:mt-0 sm:self-center ${gala ? "text-gold-light" : "text-green"}`}>
+                  {l.label}<ArrowRight className="h-3.5 w-3.5" aria-hidden /></a>); })()}
             </div>
           </li>);
       })}
@@ -151,27 +160,23 @@ function Timeline({ text }: { text: string }) {
   );
 }
 
-function ProgramTabs({ days }: { days: Sec[] }) {
-  const [active, setActive] = useState(0);
+function ProgramDays({ days }: { days: Sec[] }) {
   if (!days.length) return null;
-  const current = days[Math.min(active, days.length - 1)];
   return (
-    <div>
-      <div role="tablist" aria-label="Jours du programme" className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 shadow-soft sm:inline-grid sm:min-w-[36rem]">
-        {days.map((d, i) => {
-          const [day, place] = d.title.split(" · ");
-          const on = i === active;
-          return (
-            <button key={d.slug} role="tab" id={`tab-${d.slug}`} aria-controls={`panel-${d.slug}`} aria-selected={on} tabIndex={on ? 0 : -1}
-              onClick={() => setActive(i)}
-              onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (i + (e.key === "ArrowRight" ? 1 : days.length - 1)) % days.length; setActive(n); document.getElementById(`tab-${days[n].slug}`)?.focus(); } }}
-              className={`rounded-xl px-3 py-3 text-left transition-colors sm:px-5 ${on ? "bg-green text-white" : "text-navy hover:bg-offwhite"}`}>
-              <span className="block font-heading text-sm font-bold sm:text-lg">{day}</span>
-              {place && <span className={`mt-0.5 block text-xs leading-snug sm:text-sm ${on ? "text-white/85" : "text-navy/65"}`}>{place}</span>}
-            </button>);
-        })}
-      </div>
-      <div role="tabpanel" id={`panel-${current.slug}`} aria-labelledby={`tab-${current.slug}`} className="mt-8 max-w-4xl"><Timeline text={current.body} /></div>
+    <div className="space-y-12">
+      {days.map((d) => {
+        const blocks = d.body.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+        const table = blocks.filter((x) => x.includes("|")).join("\n");
+        const before = blocks.slice(0, blocks.findIndex((x) => x.includes("|"))).filter((x) => !x.includes("|"));
+        const after = blocks.slice(blocks.findIndex((x) => x.includes("|")) + 1).filter((x) => !x.includes("|"));
+        return (
+          <section key={d.slug} aria-labelledby={`jour-${d.slug}`} className="max-w-4xl">
+            <h3 id={`jour-${d.slug}`} className="font-heading text-xl font-bold text-navy sm:text-2xl">{d.title}</h3>
+            {before.map((x) => <p key={x} className="mt-1 font-semibold text-green">{x}</p>)}
+            <div className="mt-5"><Timeline text={table || d.body} /></div>
+            {after.map((x) => <p key={x} className="mt-4 rounded-xl bg-white p-4 text-sm text-navy/80 shadow-soft">{x}</p>)}
+          </section>);
+      })}
     </div>
   );
 }
@@ -314,6 +319,7 @@ export default function GrandWeekEnd() {
   const opt = (l?: { slug: string; name: string }[]) => l?.map((x) => ({ value: x.slug, label: x.name })) ?? [];
   const [surtitre, ...presentationRest] = paragraphs(sec("presentation")?.body ?? "");
   const days = ["programme-vendredi", "programme-samedi"].map(sec).filter((s): s is Sec => !!s);
+  const themeSentence = (presentationRest.find((x) => /^Thème/.test(x)) ?? "").split(/\s:\s/).slice(1).join(" : ").replace(/^«\s*|\s*»$/g, "");
   const dossierDoc = dossier.data?.[0], flyerDoc = flyer.data?.[0];
   const opens = e.registration_opens_at ? new Date(e.registration_opens_at) : null;
   const registrationOpen = !opens || opens.getTime() <= Date.now();
@@ -440,9 +446,10 @@ export default function GrandWeekEnd() {
       {/* ---- Programme ---- */}
       {days.length > 0 && (
         <Section tone="offwhite" id="programme" className={ANCHOR}>
-          <Eyebrow>Deux journées</Eyebrow>
-          <div className="mb-8"><H2>Programme</H2></div>
-          <ProgramTabs days={days} />
+          <Eyebrow>Deux journées · The Ground, Diamniadio</Eyebrow>
+          <div className="mb-8"><H2>Le programme en un coup d'œil</H2>
+            {themeSentence && <p className="mt-3 max-w-3xl font-heading text-lg font-bold text-green sm:text-xl">{themeSentence}</p>}</div>
+          <ProgramDays days={days} />
           <div className="mt-10 grid gap-3 sm:flex sm:flex-wrap">
             <DocButton doc={dossierDoc} label="Télécharger le dossier de l'événement" />
             <DocButton doc={flyerDoc} label="Télécharger le flyer" />
@@ -530,7 +537,7 @@ export default function GrandWeekEnd() {
                 {galaInfo.data?.ticket_url
                   ? <a href={galaInfo.data.ticket_url} target="_blank" rel="noopener noreferrer"
                       className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-gold px-6 font-semibold text-navy hover:bg-gold-light">Billetterie officielle (avec The Ground)</a>
-                  : <p className="text-sm text-white/70">Le lien de la billetterie officielle sera communiqué ici. En attendant, vous pouvez demander des informations.</p>}
+                  : null}
               </div>
             </div>
             <div className="mx-auto mt-6 max-w-3xl text-left">

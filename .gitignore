@@ -172,3 +172,6 @@ service-account.json
 # Fichiers de contacts déposés pour import (données personnelles : jamais dans Git)
 /*.xlsx
 /*.csv
+
+# Fichiers créés par les tests
+backend/test_media/
