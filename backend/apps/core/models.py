@@ -64,6 +64,9 @@ class SiteSettings(models.Model):
         "factures : émetteur et mentions légales", blank=True,
         help_text="Nom de la structure porteuse, adresse, NINEA, RCCM… : repris sur chaque facture et chaque reçu.")
     billing_bank_details = models.TextField("factures : coordonnées bancaires (RIB)", blank=True)
+    billing_mobile_number = models.CharField(
+        "factures : numéro Wave et Orange Money", max_length=30, default="+221 78 309 56 56",
+        help_text="Numéro auquel les payeurs envoient les paiements Wave et Orange Money.")
     online_payment_enabled = models.BooleanField(
         "paiement en ligne Orange Money / Wave activé", default=False,
         help_text="À cocher seulement quand le prestataire de paiement est branché et testé. Sinon, le bouton « Payer » est masqué.")

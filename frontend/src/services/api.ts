@@ -67,9 +67,13 @@ export const startCharterOnSite = (body: { name: string; email: string; organiza
 export interface PublicInvoice {
   number: string; kind: string; object: string; payer_name: string; amount: string; paid: string; due: string; due_fcfa: number;
   status: string; status_label: string; beneficiary: string; bank_details: string; online_payment: boolean;
+  mobile_number: string; methods: { value: string; label: string }[];
+  to_check: { amount: string; method: string; transaction_ref: string }[];
   receipts: { number: string; kind: string; amount: string; issued_at: string }[];
 }
 export const getInvoice = (token: string) => http.get<PublicInvoice>(`/factures/${encodeURIComponent(token)}/`).then((r) => r.data);
+export const declarePayment = (token: string, form: FormData) =>
+  http.post<{ detail: string }>(`/factures/${encodeURIComponent(token)}/declarer/`, form).then((r) => r.data.detail);
 export const getGwePlaces = () => http.get<{ limited: boolean; full: boolean }>("/gwe/places/").then((r) => r.data);
 export interface AwardCategoryState { name: string; slug: string; description: string; closes_on: string | null; is_open: boolean }
 export const getAwardCategoryStates = () => http.get<AwardCategoryState[]>("/awards/categories/").then((r) => r.data);

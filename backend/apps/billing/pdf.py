@@ -59,7 +59,7 @@ def _doc(story):
     return buf.getvalue()
 
 
-def invoice_pdf(inv, issuer, bank, online=False):
+def invoice_pdf(inv, issuer, bank, online=False, mobile=""):
     story = [_header(inv.get_kind_display(), inv.display_number, timezone.localtime(inv.issued_at), issuer), Spacer(1, 8 * mm),
              Paragraph("Facturé à", S["h"]),
              Paragraph(f"{escape(inv.payer_name)}<br/>{escape(inv.payer_organization)}<br/>{escape(inv.payer_email)}", S["p"]),
@@ -74,9 +74,9 @@ def invoice_pdf(inv, issuer, bank, online=False):
     if inv.due_date:
         story.append(Paragraph(f"Échéance : {inv.due_date:%d/%m/%Y}", S["p"]))
     story += [Paragraph("Règlement", S["h"]),
-              Paragraph(("Par Orange Money ou Wave depuis le lien de paiement personnel, par virement" if online else "Par virement")
-                        + " avec les coordonnées ci-dessous, ou auprès de la Coordination (chèque, espèces). "
-                        "Un reçu est envoyé à chaque paiement confirmé.", S["p"])]
+              Paragraph((f"Par Wave ou Orange Money au <b>{escape(mobile)}</b>, ou par virement" if mobile else "Par virement")
+                        + " avec les coordonnées ci-dessous. Après votre paiement, déclarez-le depuis votre facture en ligne : "
+                        "un reçu vous est envoyé dès que la Coordination l'a confirmé.", S["p"])]
     if bank:
         story.append(Paragraph(_lines(bank), S["p"]))
     story.append(Paragraph(f"Référence à rappeler lors du paiement : facture n° {inv.display_number}", S["b"]))

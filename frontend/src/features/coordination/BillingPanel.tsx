@@ -98,7 +98,7 @@ function InvoiceDetail({ id, methods, onChanged }: { id: number; methods: Billin
         {!inv.payments?.length ? <p className="text-sm text-navy/60">Aucun paiement.</p> : (
           <ul className="divide-y divide-navy/10">{inv.payments.map((p) => (
             <li key={p.id} className="py-2 text-sm">
-              <p className="font-semibold">{fcfa(p.amount_fcfa)} · {p.method} · {new Date(`${p.paid_on}T12:00:00Z`).toLocaleDateString("fr-FR")} <Pill tone={p.status === "confirmed" ? "green" : "grey"}>{p.status_label}</Pill></p>
+              <p className="font-semibold">{fcfa(p.amount_fcfa)} · {p.method} · {new Date(`${p.paid_on}T12:00:00Z`).toLocaleDateString("fr-FR")} <Pill tone={p.status === "confirmed" ? "green" : p.status === "to_check" ? "gold" : "grey"}>{p.status_label}</Pill></p>
               {p.transaction_ref && <p className="text-navy/65">Réf. {p.transaction_ref}</p>}
               <div className="mt-1 flex flex-wrap gap-2">
                 {p.has_proof && <a href={billingFileUrl("justificatif", p.id)} className="font-semibold text-green underline">Justificatif</a>}
@@ -110,6 +110,11 @@ function InvoiceDetail({ id, methods, onChanged }: { id: number; methods: Billin
                     {r.kind === "Reçu de paiement" && <button onClick={() => { const reason = window.prompt("Erreur corrigée (ex. mauvais mode de paiement) ?"); if (!reason) return; const method = window.prompt("Mode correct (orange_money, wave, virement, cheque, especes) ? Laissez vide pour ne pas changer.") ?? ""; const transaction_ref = window.prompt("Référence de transaction correcte ? Laissez vide pour ne pas changer.") ?? ""; run(() => coordApi.billingReceiptAct(r.id, "rectifier", { reason, ...(method ? { method } : {}), ...(transaction_ref ? { transaction_ref } : {}) })); }} className="text-navy/60 underline">rectifier</button>}
                   </span>))}
                 {p.status === "confirmed" && <button onClick={() => { const reason = window.prompt("Décision écrite de remboursement (référence ou motif) ?"); if (reason) run(() => coordApi.billingRefund(p.id, reason)); }} className="text-red-800 underline">rembourser</button>}
+                {p.status === "to_check" && (
+                  <>
+                    <button onClick={() => run(() => coordApi.billingCheck(p.id, "confirmer"))} className={`${btn} bg-green text-white hover:bg-green-2`}>Confirmer la réception</button>
+                    <button onClick={() => { const reason = window.prompt("Motif du rejet (ex. aucun paiement reçu à ce numéro) ?"); if (reason !== null) run(() => coordApi.billingCheck(p.id, "rejeter", reason)); }} className={`${btn} border border-red-300 text-red-800`}>Rejeter</button>
+                  </>)}
               </div>
             </li>))}</ul>)}
       </div>)}
@@ -137,6 +142,9 @@ export function BillingPanel() {
       <Notice notice={notice} onClose={() => setNotice(null)} />
       <Async state={state}>{(d) => (
         <div className="space-y-6">
+          {d.overview.to_check > 0 && (
+            <button onClick={() => setStatus("in_progress")} className="w-full rounded-xl border border-gold/50 bg-gold/10 p-4 text-left font-semibold">
+              {d.overview.to_check} paiement{d.overview.to_check > 1 ? "s" : ""} déclaré{d.overview.to_check > 1 ? "s" : ""} à vérifier : ouvrez la facture, vérifiez la réception (Wave, Orange Money ou banque), puis confirmez ou rejetez.</button>)}
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[[fcfa(d.overview.paid_today), "payés aujourd'hui"], [`${d.overview.unpaid_count}`, `factures impayées · ${fcfa(d.overview.unpaid_fcfa)}`],
               [`${d.overview.due_soon}`, "échéances sous 7 jours"], [String(d.overview.last_invoice).padStart(4, "0"), "dernière facture émise"]].map(([v, l]) => (

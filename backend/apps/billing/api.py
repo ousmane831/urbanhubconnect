@@ -5,9 +5,10 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import Http404, HttpResponse
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.core.coordination_api import is_coordination
 from apps.users.models import User
@@ -97,7 +98,8 @@ def board(request):
                        | Q(dossier_ref__icontains=q) | Q(number=int(q.lstrip("0") or 0) if q.isdigit() else -1))
     return Response({"overview": services.overview(), "invoices": [_invoice(i) for i in qs[:200]],
                      "statuses": [{"value": v, "label": l} for v, l in Invoice.Status.choices],
-                     "methods": [{"value": v, "label": l} for v, l in Method.choices], "can_read_log": can_read_log(request.user)})
+                     "methods": [{"value": m.value, "label": m.label} for m in services.ACCEPTED_METHODS],
+                     "can_read_log": can_read_log(request.user)})
 
 
 def _get(pk):
@@ -151,6 +153,27 @@ def payment_refund(request, pk):
     except ValidationError as e:
         return _error(e)
     return Response({"detail": f"Remboursement enregistré : reçu {rec.number} envoyé.", "invoice": _invoice(p.invoice, True)})
+
+
+@finance_api(["POST"])
+def payment_check(request, pk, action):
+    """Paiement déclaré par le payeur : « confirmer » (reçu envoyé) ou « rejeter » (message « n'a pas pu être confirmé »)."""
+    p = Payment.objects.select_related("invoice").filter(pk=pk).first()
+    if p is None:
+        raise Http404
+    try:
+        if action == "confirmer":
+            rec = services.confirm_declared(p, request.user)
+            msg = f"Paiement confirmé : reçu {rec.number} envoyé à {p.invoice.payer_email}."
+        elif action == "rejeter":
+            services.reject_declared(p, request.user, str(request.data.get("reason", "")))
+            msg = "Paiement rejeté : le payeur est prévenu et peut réessayer."
+        else:
+            return Response({"detail": "Action inconnue."}, status=400)
+    except ValidationError as e:
+        return _error(e)
+    p.invoice.refresh_from_db()
+    return Response({"detail": msg, "invoice": _invoice(p.invoice, True)})
 
 
 @finance_api(["POST"])
@@ -224,6 +247,10 @@ def public_invoice(request, token):
                      "amount": fcfa(inv.amount_fcfa), "paid": fcfa(inv.paid_fcfa()), "due": fcfa(inv.due_fcfa()), "due_fcfa": inv.due_fcfa(),
                      "status": inv.status, "status_label": inv.get_status_display(), "beneficiary": s.billing_issuer,
                      "bank_details": s.billing_bank_details, "online_payment": s.online_payment_enabled and inv.due_fcfa() > 0,
+                     "mobile_number": s.billing_mobile_number,
+                     "methods": [{"value": m.value, "label": m.label} for m in services.ACCEPTED_METHODS],
+                     "to_check": [{"amount": fcfa(p.amount_fcfa), "method": p.get_method_display(), "transaction_ref": p.transaction_ref}
+                                  for p in inv.payments.filter(status=Payment.Status.TO_CHECK)],
                      "receipts": [{"number": r.number, "kind": r.get_kind_display(), "amount": fcfa(abs(r.amount_fcfa)),
                                    "issued_at": r.issued_at.isoformat()} for r in receipts]})
 
@@ -237,3 +264,32 @@ def public_file(request, token, number=None):
         return _file(inv.pdf, f"facture-{inv.display_number}.pdf")
     r = Receipt.objects.filter(payment__invoice=inv, number=number).first()
     return _file(r.pdf if r else None, f"{number}.pdf")
+
+
+class DeclareThrottle(ScopedRateThrottle):
+    scope = "form"
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([DeclareThrottle])
+def public_declare(request, token):
+    """« J'ai payé » : le payeur déclare son paiement Wave, Orange Money ou virement ; la Coordination le vérifie."""
+    inv = _public(token)
+    proof = request.FILES.get("proof")
+    if proof is not None and proof.content_type not in PROOF_TYPES:
+        return Response({"proof": ["Capture ou justificatif : PDF, JPG ou PNG."]}, status=400)
+    try:
+        from apps.core.validators import validate_upload_size
+        if proof is not None:
+            validate_upload_size(proof)
+        services.declare_payment(inv, amount_fcfa=int(str(request.data.get("amount_fcfa", "0")).replace(" ", "") or 0),
+                                 method=str(request.data.get("method", "")), transaction_ref=str(request.data.get("transaction_ref", "")),
+                                 proof=proof)
+    except ValueError:
+        return Response({"detail": "Montant invalide."}, status=400)
+    except ValidationError as e:
+        return _error(e)
+    return Response({"detail": "Merci : votre paiement est déclaré. La Coordination vérifie sa réception, puis vous envoie votre reçu "
+                               "par e-mail. Aucune somme supplémentaire n'est due d'ici là."})

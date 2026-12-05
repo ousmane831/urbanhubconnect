@@ -64,6 +64,8 @@ export const coordApi = {
   billingPay: (id: number, form: FormData) => api.post<BillingResult>(`/facturation/factures/${id}/paiement/`, form).then((r) => r.data),
   billingInvoiceAct: (id: number, action: "renvoyer" | "annuler", body: Record<string, string> = {}) =>
     api.post<BillingResult>(`/facturation/factures/${id}/${action}/`, body).then((r) => r.data),
+  billingCheck: (paymentId: number, action: "confirmer" | "rejeter", reason = "") =>
+    api.post<BillingResult>(`/facturation/paiements/${paymentId}/${action}/`, { reason }).then((r) => r.data),
   billingRefund: (paymentId: number, reason: string) => api.post<BillingResult>(`/facturation/paiements/${paymentId}/rembourser/`, { reason }).then((r) => r.data),
   billingReceiptAct: (id: number, action: "rectifier" | "renvoyer", body: Record<string, string> = {}) =>
     api.post<BillingResult>(`/facturation/recus/${id}/${action}/`, body).then((r) => r.data),

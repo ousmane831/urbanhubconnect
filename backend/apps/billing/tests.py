@@ -48,12 +48,10 @@ class InvoiceTests(Base):
         self.assertEqual((a.display_number, b.display_number), ("0114", "0115"))
         msg = mail.outbox[0]
         self.assertIn("Votre facture n° 0114 de 2 500 000 FCFA est disponible", msg.body)
+        self.assertIn("par Wave ou par Orange Money au +221 78 309 56 56 (référence : facture n° 0114)", msg.body)
         self.assertIn("par virement", msg.body)
-        self.assertNotIn("Orange Money ou par Wave :", msg.body)  # paiement en ligne non activé : pas de bouton
+        self.assertIn(f"/facture/{a.token}", msg.body)  # déclarer son paiement en ligne
         self.assertTrue(msg.attachments[0][1].startswith(b"%PDF"))
-        SiteSettings.objects.update_or_create(pk=1, defaults={"online_payment_enabled": True})
-        services.send_invoice(a)
-        self.assertIn("Orange Money ou par Wave :", mail.outbox[-1].body)
 
     def test_finance_only_and_reception_refused(self):
         self.assertIn(APIClient().get(URL).status_code, (401, 403))
@@ -69,7 +67,8 @@ class PaymentTests(Base):
         url = f"{URL}factures/{inv.pk}/paiement/"
         no_proof = c.post(url, {"amount_fcfa": 500000, "method": "virement"}, format="json")
         self.assertEqual(no_proof.status_code, 400)  # référence ou pièce justificative obligatoire
-        too_much = c.post(url, {"amount_fcfa": 2000000, "method": "especes"}, format="json")
+        too_much = c.post(url, {"amount_fcfa": 2000000, "method": "virement", "transaction_ref": "V"}, format="json")
+        self.assertEqual(c.post(url, {"amount_fcfa": 100, "method": "especes", "transaction_ref": "E"}, format="json").status_code, 400)  # non accepté
         self.assertEqual(too_much.status_code, 400)
         mail.outbox.clear()
         with self.captureOnCommitCallbacks(execute=True):
@@ -86,7 +85,7 @@ class PaymentTests(Base):
         last = Receipt.objects.order_by("number").last()
         self.assertEqual((inv.status, last.number, last.final), ("paid", f"REC-{YEAR}-0002", True))
         self.assertIn("soldée", mail.outbox[-1].body)
-        self.assertEqual(c.post(url, {"amount_fcfa": 1, "method": "especes"}, format="json").status_code, 400)  # déjà soldée
+        self.assertEqual(c.post(url, {"amount_fcfa": 1, "method": "wave", "transaction_ref": "X"}, format="json").status_code, 400)  # déjà soldée
 
     def test_refund_and_rectification_are_linked_receipts(self):
         c = self.login()
@@ -127,7 +126,7 @@ class FollowUpTests(Base):
         c = self.login()
         inv = self.invoice(c, amount_fcfa="100000", kind="invoice")
         with self.captureOnCommitCallbacks(execute=True):
-            c.post(f"{URL}factures/{inv.pk}/paiement/", {"amount_fcfa": 100000, "method": "especes"}, format="json")
+            c.post(f"{URL}factures/{inv.pk}/paiement/", {"amount_fcfa": 100000, "method": "virement", "transaction_ref": "VIR-1"}, format="json")
         csv = c.get(f"{URL}export.csv").content.decode("utf-8-sig")
         self.assertIn("Date;Facture;Reçu;Type;Montant (FCFA);Mode;Référence de transaction", csv)
         self.assertIn(f"0114;REC-{YEAR}-0001", csv)
@@ -140,3 +139,49 @@ class FollowUpTests(Base):
         self.assertTrue(services.send_daily_recap(date(2026, 12, 6)))
         self.assertFalse(services.send_daily_recap(date(2026, 12, 6)))  # une fois par jour
         self.assertIn("Paiements reçus", mail.outbox[-1].body)
+
+
+class DeclaredPaymentTests(Base):
+    """Le payeur déclare son paiement Wave, Orange Money ou virement ; la Coordination le confirme ou le rejette."""
+
+    def test_declare_then_confirm_sends_the_receipt(self):
+        c = self.login()
+        inv = self.invoice(c, amount_fcfa="250000", kind="invoice")
+        page = self.client.get(f"/api/factures/{inv.token}/").json()
+        self.assertEqual(page["mobile_number"], "+221 78 309 56 56")
+        self.assertEqual([m["value"] for m in page["methods"]], ["wave", "orange_money", "virement"])
+        url = f"/api/factures/{inv.token}/declarer/"
+        self.assertEqual(self.client.post(url, {"amount_fcfa": 250000, "method": "wave"}, format="json").status_code, 400)  # référence
+        self.assertEqual(self.client.post(url, {"amount_fcfa": 300000, "method": "wave", "transaction_ref": "W1"}, format="json").status_code, 400)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            ok = self.client.post(url, {"amount_fcfa": 250000, "method": "wave", "transaction_ref": "WV-555",
+                                        "proof": SimpleUploadedFile("capture.png", b"\x89PNG", "image/png")})
+        self.assertEqual(ok.status_code, 200, ok.content)
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, "in_progress")
+        self.assertFalse(Receipt.objects.exists())  # aucun reçu avant confirmation
+        self.assertIn("Paiement à vérifier", mail.outbox[-1].subject)
+        again = self.client.post(url, {"amount_fcfa": 250000, "method": "wave", "transaction_ref": "WV-555"}, format="json")
+        self.assertEqual(again.status_code, 400)  # même paiement déclaré deux fois
+        p = inv.payments.get()
+        with self.captureOnCommitCallbacks(execute=True):
+            r = c.post(f"{URL}paiements/{p.pk}/confirmer/")
+        self.assertEqual(r.status_code, 200, r.content)
+        inv.refresh_from_db()
+        self.assertEqual((inv.status, Receipt.objects.get().final), ("paid", True))
+        self.assertEqual(mail.outbox[-1].subject, "Votre paiement est bien reçu")
+
+    def test_reject_tells_the_payer_and_allows_a_new_try(self):
+        c = self.login()
+        inv = self.invoice(c, amount_fcfa="250000", kind="invoice")
+        self.client.post(f"/api/factures/{inv.token}/declarer/", {"amount_fcfa": 250000, "method": "orange_money", "transaction_ref": "OM-1"}, format="json")
+        p = inv.payments.get()
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            c.post(f"{URL}paiements/{p.pk}/rejeter/", {"reason": "Aucun paiement reçu à ce numéro"}, format="json")
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, "issued")
+        self.assertIn("Votre paiement n'a pas pu être confirmé. Aucune somme n'est due", mail.outbox[-1].body)
+        retry = self.client.post(f"/api/factures/{inv.token}/declarer/", {"amount_fcfa": 250000, "method": "orange_money", "transaction_ref": "OM-2"}, format="json")
+        self.assertEqual(retry.status_code, 200)

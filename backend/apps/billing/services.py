@@ -47,6 +47,16 @@ def next_number(name):
     return seq.last
 
 
+# Moyens acceptés par la Coordination : virement, Wave et Orange Money (au numéro des Paramètres du site)
+ACCEPTED_METHODS = (Method.WAVE, Method.ORANGE, Method.TRANSFER)
+
+
+def how_to_pay(s, inv):
+    """Texte « comment payer » commun à l'e-mail, au PDF et à la page de la facture."""
+    return (f"Par Wave ou Orange Money au {s.billing_mobile_number}, en indiquant la référence « facture n° {inv.display_number} », "
+            "ou par virement avec les coordonnées bancaires de la facture.")
+
+
 def pay_url(inv):
     return f"{site()}/facture/{inv.token}"
 
@@ -83,7 +93,7 @@ def create_invoice(*, payer_name, payer_email, object, amount_fcfa, payer_organi
                                  payer_organization=payer_organization.strip()[:200], payer_email=payer_email.strip(),
                                  object=object.strip()[:255], amount_fcfa=amount_fcfa, due_date=due_date, related=related, issued_by=user)
     s = _settings()
-    inv.pdf.save(f"facture-{inv.display_number}.pdf", ContentFile(pdf.invoice_pdf(inv, s.billing_issuer, s.billing_bank_details, s.online_payment_enabled)), save=True)
+    inv.pdf.save(f"facture-{inv.display_number}.pdf", ContentFile(pdf.invoice_pdf(inv, s.billing_issuer, s.billing_bank_details, s.online_payment_enabled, s.billing_mobile_number)), save=True)
     log(user, "Facture émise", f"n° {inv.display_number} · {inv.amount_fcfa} FCFA · {inv.payer_name}")
     if send:
         transaction.on_commit(lambda: send_invoice(inv))
@@ -94,10 +104,11 @@ def send_invoice(inv):
     """« Votre facture n° … de … FCFA est disponible… » ; bouton « Payer » seulement si le paiement en ligne est activé."""
     s = _settings()
     amount = pdf.fcfa(inv.due_fcfa() or inv.amount_fcfa)
-    online = (f"Vous pouvez la régler par Orange Money ou par Wave : {pay_url(inv)}\nou par virement avec les coordonnées jointes."
-              if s.online_payment_enabled else
-              f"Vous pouvez la régler par virement avec les coordonnées jointes, ou auprès de la Coordination.\nVotre facture en ligne : {pay_url(inv)}")
-    body = (f"Bonjour {inv.payer_name},\n\nVotre facture n° {inv.display_number} de {amount} est disponible.\n{online}\n\n"
+    body = (f"Bonjour {inv.payer_name},\n\nVotre facture n° {inv.display_number} de {amount} est disponible.\n"
+            f"Vous pouvez la régler par Wave ou par Orange Money au {s.billing_mobile_number} (référence : facture n° {inv.display_number}), "
+            "ou par virement avec les coordonnées jointes.\n\n"
+            f"Après votre paiement, déclarez-le en un clic sur votre facture en ligne : {pay_url(inv)}\n"
+            "Votre reçu vous est envoyé dès que la Coordination l'a confirmé.\n\n"
             f"Objet : {inv.object}\n\nUrban Hub Connect\n\n--\n{_footer()}")
     ok = _mail(inv.payer_email, f"Votre facture n° {inv.display_number}", body,
                [(f"facture-{inv.display_number}.pdf", inv.pdf.open("rb").read(), "application/pdf")])
@@ -177,13 +188,13 @@ def record_payment(inv, *, amount_fcfa, method, transaction_ref="", paid_on=None
     inv = Invoice.objects.select_for_update().get(pk=inv.pk)
     if inv.status in (Invoice.Status.CANCELLED, Invoice.Status.PAID):
         raise ValidationError("Cette facture est déjà soldée ou annulée.")
-    if method not in Method.values:
-        raise ValidationError("Mode de paiement inconnu.")
+    if method not in ACCEPTED_METHODS:
+        raise ValidationError("Modes acceptés : Wave, Orange Money ou virement.")
     if amount_fcfa <= 0:
         raise ValidationError("Le montant doit être supérieur à zéro.")
     if amount_fcfa > inv.due_fcfa():
         raise ValidationError(f"Le montant dépasse le reste à payer ({pdf.fcfa(inv.due_fcfa())}).")
-    if method != Method.CASH and not (transaction_ref.strip() or proof):
+    if not (transaction_ref.strip() or proof):
         raise ValidationError("Indiquez la référence de la transaction ou joignez la pièce justificative.")
     payment = Payment.objects.create(invoice=inv, amount_fcfa=amount_fcfa, method=method, status=Payment.Status.CONFIRMED,
                                      transaction_ref=transaction_ref.strip()[:100], paid_on=paid_on or timezone.localdate(),
@@ -211,6 +222,74 @@ def _report_to_membership(inv, payment, user):
                           paid_on=payment.paid_on, user=user, notes=f"Facture n° {inv.display_number}")
     except Exception:
         logger.exception("Paiement non reporté sur l'adhésion %s", m.pk)
+
+
+# ---------- Paiement déclaré par le payeur (Wave, Orange Money ou virement), vérifié par la Coordination ----------
+@transaction.atomic
+def declare_payment(inv, *, amount_fcfa, method, transaction_ref, proof=None):
+    """« J'ai payé » : le paiement est enregistré « à vérifier » (aucun reçu tant qu'il n'est pas confirmé)."""
+    inv = Invoice.objects.select_for_update().get(pk=inv.pk)
+    if inv.status in (Invoice.Status.CANCELLED, Invoice.Status.PAID, Invoice.Status.REFUNDED):
+        raise ValidationError("Cette facture n'attend plus de paiement.")
+    if method not in ACCEPTED_METHODS:
+        raise ValidationError("Choisissez Wave, Orange Money ou virement.")
+    pending = sum(p.amount_fcfa for p in inv.payments.filter(status=Payment.Status.TO_CHECK))
+    if amount_fcfa <= 0 or amount_fcfa > inv.due_fcfa() - pending:
+        raise ValidationError(f"Le montant doit être compris entre 1 et {pdf.fcfa(max(0, inv.due_fcfa() - pending))}.")
+    ref = transaction_ref.strip()[:100]
+    if not ref:
+        raise ValidationError("Indiquez la référence de la transaction (reçue par SMS ou dans l'application).")
+    if inv.payments.filter(transaction_ref__iexact=ref).exclude(status=Payment.Status.FAILED).exists():
+        raise ValidationError("Ce paiement est déjà déclaré : il est en cours de vérification.")
+    payment = Payment.objects.create(invoice=inv, amount_fcfa=amount_fcfa, method=method, status=Payment.Status.TO_CHECK,
+                                     transaction_ref=ref, note="Déclaré par le payeur")
+    if proof:
+        payment.proof.save(f"capture-{inv.display_number}-{payment.pk}-{proof.name}"[-120:], proof, save=True)
+    refresh_status(inv)
+    log(None, "Paiement déclaré par le payeur", f"facture n° {inv.display_number} · {amount_fcfa} FCFA · {payment.get_method_display()} · {ref}")
+    transaction.on_commit(lambda: _mail(
+        settings.CONTACT_RECIPIENT, f"[Facturation] Paiement à vérifier · facture n° {inv.display_number}",
+        f"{inv.payer_name} déclare avoir payé {pdf.fcfa(amount_fcfa)} par {payment.get_method_display()} "
+        f"(référence {ref}) pour la facture n° {inv.display_number}.\n\nVérifiez la réception, puis confirmez ou rejetez le paiement "
+        "dans l'Espace Coordination, onglet Facturation."))
+    return payment
+
+
+@transaction.atomic
+def confirm_declared(payment, user):
+    """La Coordination a vérifié la réception : paiement confirmé, reçu émis et envoyé."""
+    payment = Payment.objects.select_for_update().select_related("invoice").get(pk=payment.pk)
+    if payment.status != Payment.Status.TO_CHECK:
+        raise ValidationError("Ce paiement n'est pas en attente de vérification.")
+    if payment.amount_fcfa > payment.invoice.due_fcfa():
+        raise ValidationError("Le montant dépasse le reste à payer : rejetez ce paiement et enregistrez le bon montant.")
+    payment.status, payment.recorded_by = Payment.Status.CONFIRMED, user
+    payment.save(update_fields=["status", "recorded_by"])
+    refresh_status(payment.invoice)
+    rec = _issue_receipt(payment)
+    log(user, "Paiement déclaré confirmé", f"facture n° {payment.invoice.display_number} · {payment.amount_fcfa} FCFA · {rec.number}")
+    _report_to_membership(payment.invoice, payment, user)
+    return rec
+
+
+@transaction.atomic
+def reject_declared(payment, user, reason=""):
+    """Paiement introuvable ou inexact : « Votre paiement n'a pas pu être confirmé… » (aucun reçu)."""
+    payment = Payment.objects.select_for_update().select_related("invoice").get(pk=payment.pk)
+    if payment.status != Payment.Status.TO_CHECK:
+        raise ValidationError("Ce paiement n'est pas en attente de vérification.")
+    payment.status, payment.recorded_by = Payment.Status.FAILED, user
+    payment.note = (f"Rejeté : {reason}" if reason else "Rejeté")[:255]
+    payment.save(update_fields=["status", "recorded_by", "note"])
+    inv = refresh_status(payment.invoice)
+    log(user, "Paiement déclaré rejeté", f"facture n° {inv.display_number} · {payment.amount_fcfa} FCFA · {reason}"[:255])
+    transaction.on_commit(lambda: _mail(
+        inv.payer_email, "Votre paiement n'a pas pu être confirmé",
+        f"Bonjour {inv.payer_name},\n\nVotre paiement n'a pas pu être confirmé. Aucune somme n'est due tant que le paiement n'est pas "
+        f"confirmé. Vous pouvez réessayer depuis votre facture : {pay_url(inv)}\n"
+        + (f"\nMotif : {reason}\n" if reason else "")
+        + f"\nRéférence : facture n° {inv.display_number} · transaction {payment.transaction_ref}\n\nUrban Hub Connect\n\n--\n{_footer()}"))
+    return payment
 
 
 @transaction.atomic
