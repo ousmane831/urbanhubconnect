@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.utils import timezone
 from django.utils.html import format_html
 
-from .models import PageContent, SiteSettings,ActionItem
+from .models import ActionItem, MessageDelivery, PageContent, ParticipantMessage, SiteSettings
 
 GREEN, GOLD, PURPLE, RED, GREY = "#1E5C3F", "#C39A3E", "#4E2A84", "#9B2C2C", "#6B7280"
 
@@ -94,3 +94,19 @@ class SubmissionAdminMixin:
 class ActionItemAdmin(TaxonomyAdmin):
     list_display = ("name", "kind", "display_order", "is_active")
     list_filter = ("kind", "is_active")
+
+class MessageDeliveryInline(admin.TabularInline):
+    model = MessageDelivery
+    extra, can_delete = 0, False
+    fields = readonly_fields = ("email", "name", "attempts", "sent_at", "error")
+
+
+@admin.register(ParticipantMessage)
+class ParticipantMessageAdmin(admin.ModelAdmin):
+    """Lecture seule : le message se rédige et s'envoie dans l'Espace Coordination (onglet « Message aux participants »)."""
+    list_display = ("subject", "status", "started_at", "finished_at")
+    readonly_fields = ("subject", "body", "status", "created_by", "test_sent_at", "started_at", "finished_at")
+    inlines = [MessageDeliveryInline]
+
+    def has_add_permission(self, request):
+        return False

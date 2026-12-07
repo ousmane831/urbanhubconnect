@@ -57,7 +57,22 @@ export const billingFileUrl = (kind: "facture" | "recu" | "justificatif", id: nu
   `${import.meta.env.VITE_API_URL ?? "/api"}/coordination/facturation/fichier/${kind}/${id}/`;
 export const billingExportUrl = () => `${import.meta.env.VITE_API_URL ?? "/api"}/coordination/facturation/export.csv`;
 
+export interface AnnouncementMessage {
+  id: number; subject: string; body: string; status: "draft" | "sending" | "done"; status_label: string;
+  test_sent_at: string | null; started_at: string | null; finished_at: string | null; created_by: string;
+  stats: { total: number; sent: number; failed: number; pending: number }; failures: { email: string; error: string }[];
+  detail?: string;
+}
+export interface AnnouncementBoard { recipients: number; default_subject: string; default_body: string; test_email: string; messages: AnnouncementMessage[] }
+export type AnnouncementAction = "modifier" | "test" | "envoyer" | "completer" | "relancer" | "supprimer";
+
+export const participantsXlsxUrl = () => `${import.meta.env.VITE_API_URL ?? "/api"}/coordination/message-participants/inscrits.xlsx`;
+
 export const coordApi = {
+  announcements: () => api.get<AnnouncementBoard>("/message-participants/").then((r) => r.data),
+  announcementCreate: (body: { subject: string; body: string }) => api.post<AnnouncementMessage>("/message-participants/", body).then((r) => r.data),
+  announcementAct: (id: number, action: AnnouncementAction, body: { subject?: string; body?: string } = {}) =>
+    api.post<AnnouncementMessage>(`/message-participants/${id}/${action}/`, body).then((r) => r.data),
   billing: (status = "", q = "") => api.get<BillingBoard>("/facturation/", { params: { ...(status ? { etat: status } : {}), ...(q ? { q } : {}) } }).then((r) => r.data),
   billingCreate: (body: Record<string, string>) => api.post<BillingResult>("/facturation/", body).then((r) => r.data),
   billingInvoice: (id: number) => api.get<BillingInvoice>(`/facturation/factures/${id}/`).then((r) => r.data),

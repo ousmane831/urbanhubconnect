@@ -26,6 +26,7 @@ from apps.core import drafts_api as drf
 from apps.charters import api as chx
 from apps.billing import api as bil
 from apps.campaigns import api as cp
+from apps.core import announcements_api as ann
 admin.site.site_header = "Urban Hub Connect · Coordination"
 admin.site.site_title = "Urban Hub Connect"
 admin.site.index_title = "Tableau de bord de la Coordination"
@@ -150,6 +151,9 @@ urlpatterns = [
     path("api/coordination/badges/print/", bd.print_list, name="coord-badges-print"),
     path("api/coordination/badges/printed/", bd.print_done, name="coord-badges-printed"),
     path("api/coordination/badges/qr.zip", bd.qr_archive, name="coord-badges-zip"),
+    path("api/coordination/message-participants/", ann.board, name="coord-announce"),
+    path("api/coordination/message-participants/inscrits.xlsx", ann.export_xlsx, name="coord-announce-xlsx"),
+    path("api/coordination/message-participants/<int:pk>/<str:name>/", ann.action, name="coord-announce-action"),
     path("api/coordination/campaigns/", cp.overview, name="coord-campaigns"),
     path("api/coordination/campaigns/new/", cp.campaign_create, name="coord-campaign-create"),
     path("api/coordination/campaigns/preview/", cp.campaign_preview, name="coord-campaign-preview"),

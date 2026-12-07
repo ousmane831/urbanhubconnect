@@ -179,3 +179,42 @@ class SubmissionReceipt(models.Model):
 
     class Meta:
         verbose_name, verbose_name_plural = "empreinte d'envoi", "empreintes d'envoi"
+
+
+class ParticipantMessage(models.Model):
+    """Message envoyé une fois à toutes les adresses des dossiers du Grand Week-End (ex. report de l'événement)."""
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Brouillon"
+        SENDING = "sending", "Envoi en cours"
+        DONE = "done", "Envoyé"
+
+    subject = models.CharField("objet", max_length=200)
+    body = models.TextField("message")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey("users.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    test_sent_at = models.DateTimeField("test envoyé le", null=True, blank=True)
+    started_at = models.DateTimeField("envoi lancé le", null=True, blank=True)
+    finished_at = models.DateTimeField("envoi terminé le", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name, verbose_name_plural = "message aux participants", "messages aux participants"
+
+    def __str__(self):
+        return self.subject
+
+
+class MessageDelivery(models.Model):
+    """Un destinataire d'un message aux participants : une seule ligne (donc un seul e-mail) par adresse."""
+    message = models.ForeignKey(ParticipantMessage, on_delete=models.CASCADE, related_name="deliveries")
+    email = models.EmailField()
+    name = models.CharField(max_length=150, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["message", "email"], name="one_delivery_per_address")]
+        verbose_name, verbose_name_plural = "envoi d'un message aux participants", "envois de messages aux participants"

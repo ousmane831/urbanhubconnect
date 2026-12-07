@@ -8,6 +8,7 @@ import { coordApi, type Me } from "../../services/coordination";
 import { BillingPanel } from "./BillingPanel";
 import { BusinessConnectPanel } from "./BusinessConnectPanel";
 import { CampaignsPanel } from "./CampaignsPanel";
+import { ParticipantMessagePanel } from "./ParticipantMessagePanel";
 import { ChartersPanel } from "./ChartersPanel";
 import { CheckInPanel } from "./CheckInPanel";
 import { ContentPanel } from "./ContentPanel";
@@ -114,7 +115,7 @@ function Workspace({ me, onLogout }: { me: Me; onLogout: () => void }) {
           {tab === "home" && <Dashboard me={me} version={version} onOpen={(k) => { setKind(k); setTab("queue"); }} onGo={setTab} />}
           {tab === "queue" && <Async state={summary}>{(s) => s && <QueuePanel kinds={s.queues} kind={kind} onKind={setKind} version={version} onChanged={refresh} />}</Async>}
           {tab === "content" && <ContentPanel me={me} onChanged={refresh} />}
-          {tab === "campaigns" && <CampaignsPanel />}
+          {tab === "campaigns" && <div className="space-y-8"><ParticipantMessagePanel /><CampaignsPanel /></div>}
           {tab === "bc" && <BusinessConnectPanel />}
           {tab === "charters" && <ChartersPanel />}
           {tab === "billing" && <BillingPanel />}

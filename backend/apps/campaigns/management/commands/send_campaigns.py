@@ -15,6 +15,11 @@ class Command(BaseCommand):
         charters_reminded, charters_expired = remind_and_expire()
         if charters_reminded or charters_expired:
             self.stdout.write(f"Chartes : {charters_reminded} relance(s), {charters_expired} lien(s) expiré(s)")
+        # Message aux participants (ex. report de l'événement) : lot suivant, depuis l'adresse du site
+        from apps.core.announcements import send_batch
+        announced = send_batch()
+        if announced:
+            self.stdout.write(f"Message aux participants : {announced} e-mail(s) envoyé(s)")
         if reminded:
             self.stdout.write(f"Rappel du Grand Week-End : {reminded} e-mail(s) envoyé(s)")
         problem = sender.config_problem()
