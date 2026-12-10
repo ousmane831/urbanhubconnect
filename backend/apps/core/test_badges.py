@@ -6,7 +6,7 @@ from django.core import mail
 from django.core.management import call_command
 from rest_framework.test import APIClient, APITestCase
 
-from apps.core.models import SubmissionReceipt
+from apps.core.models import SiteSettings, SubmissionReceipt
 from apps.events import badges
 from apps.events.models import CheckIn, EventRequest
 from apps.users.models import User
@@ -32,6 +32,7 @@ class Base(APITestCase):
 
 class RegistrationTests(Base):
     def test_registration_sends_a_badge_with_a_qr_code(self):
+        SiteSettings.objects.update_or_create(pk=1, defaults={"gwe_postponed": False})  # dates d'origine
         r = self.register()
         self.assertEqual(r.status_code, 201, r.content)
         self.assertIn("badge", r.json()["detail"])

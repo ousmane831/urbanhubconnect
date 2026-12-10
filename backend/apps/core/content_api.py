@@ -26,7 +26,8 @@ cat = lambda: serializers.SlugRelatedField(slug_field="slug", read_only=True)
 cat_name = lambda: serializers.CharField(source="category.name", read_only=True)
 
 SiteSettingsSer = ser(SiteSettings, ["site_name", "phone", "whatsapp", "email", "address", "linkedin", "facebook",
-                                     "instagram", "footer_text", "legal_information", "privacy_policy"])
+                                     "instagram", "footer_text", "legal_information", "privacy_policy",
+                                     "gwe_postponed", "gwe_postponed_label", "gwe_postponed_text"])
 PageSer = ser(PageContent, ["title", "slug", "meta_title", "meta_description", "content", "updated_at"])
 MembershipSer = ser(MembershipCategory, ["name", "slug", "description", "amount_fcfa", "public_listing"],
                     amount_fcfa=serializers.SerializerMethodField(),

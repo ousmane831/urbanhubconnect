@@ -116,6 +116,7 @@ class DraftTests(Base):
 
 class ReminderTests(Base):
     def test_one_reminder_per_person_only_when_enabled(self):
+        SiteSettings.objects.update_or_create(pk=1, defaults={"gwe_postponed": False})
         self.register()
         self.register(email="b@x.org", name="Moussa Fall")
         EventRequest.objects.filter(email="b@x.org").update(status="cancelled")
@@ -130,3 +131,31 @@ class ReminderTests(Base):
         self.assertIn("Accueil à partir de 9 h.", body)
         self.assertIn("à The Ground, à Diamniadio", body)
         self.assertIn("GWE-0001", body)
+
+
+class PostponementTests(Base):
+    """Report du Grand Week-End (affiche du 10 décembre 2026) : dates remplacées, rappel suspendu, annonce publique."""
+
+    def test_postponed_by_default_after_deployment(self):
+        site = SiteSettings.load()
+        self.assertTrue(site.gwe_postponed)
+        data = self.client.get("/api/site-settings/").json()
+        self.assertEqual((data["gwe_postponed"], data["gwe_postponed_label"]), (True, "Reporté au mois de mars 2027"))
+        self.assertIn("Votre inscription est conservée", data["gwe_postponed_text"])
+
+    def test_badge_email_and_page_show_the_postponement_not_the_old_dates(self):
+        mail.outbox.clear()
+        reg = self.register()
+        body = mail.outbox[-1].body
+        self.assertIn("est confirmée. L'événement est reporté au mois de mars 2027", body)
+        self.assertNotIn("11 et 12", body)
+        page = self.client.get(f"/api/badges/{reg.badge_token}/?cle={badges.owner_key(reg.badge_token)}").json()
+        self.assertEqual((page["event"]["dates"], page["event"]["postponed"]), ("Reporté au mois de mars 2027", True))
+        self.assertTrue(badges.badge_png(reg).startswith(b"\x89PNG"))
+
+    def test_no_reminder_with_the_old_dates(self):
+        self.register()
+        SiteSettings.objects.update_or_create(pk=1, defaults={"reminder_enabled": True})
+        mail.outbox.clear()
+        call_command("send_campaigns", stdout=StringIO())
+        self.assertEqual(mail.outbox, [])

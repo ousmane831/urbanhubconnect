@@ -10,6 +10,7 @@ import agirImage from "../assets/agir.jpeg";
 import connecterImage from "../assets/connecter.jpeg";
 import cooperImage from "../assets/cooperer.jpeg";
 import { Countdown } from "../components/Countdown";
+import { GWE_PATH, PostponedBox, usePostponement } from "../components/Postponement";
 import { Button } from "../components/ui/Button";
 import { CtaBand, FeatureCard } from "../components/ui/Card";
 import { Container, Section, SectionHeading } from "../components/ui/Container";
@@ -17,7 +18,7 @@ import { HexPattern } from "../components/ui/HexPattern";
 import { EmptyState, ErrorState, Loading } from "../components/ui/States";
 import { useAsync } from "../hooks/useAsync";
 import { useSeo } from "../hooks/useSeo";
-import { getFeaturedEvents, getOrganizationFilters } from "../services/api";
+import { getEvent, getFeaturedEvents, getOrganizationFilters } from "../services/api";
 import { fmtDays } from "../utils/format";
 
 const PROFILES = [
@@ -62,11 +63,14 @@ function PhotoCard({ to, image, alt, accent, icon: Icon, title, cta, compact = f
 /** Bandeau événement : reste affiché jusqu'à la fin de l'événement (filtre « à venir » côté API) ;
  *  le compte à rebours vise le début (vendredi 11 décembre 2026, 9 h 30 à Dakar). Texte fixé par la note du 5 novembre 2026. */
 function EventBand() {
+  const postponed = usePostponement();
   const { data } = useAsync(getFeaturedEvents);
-  const event = data?.[0];
+  // Événement reporté : le bandeau reste affiché même après les dates d'origine (le filtre « à venir » l'exclurait)
+  const gwe = useAsync(() => (postponed ? getEvent(GWE_PATH.split("/").pop()!).catch(() => null) : Promise.resolve(null)), [!!postponed]);
+  const event = postponed ? gwe.data ?? data?.[0] : data?.[0];
   if (!event) return null;
   const name = event.title.replace(/\s+\d{4}$/, "");
-  const line = [name, fmtDays(event.start_date, event.end_date), event.location].filter(Boolean).join(" · ");
+  const line = [name, postponed ? postponed.label : fmtDays(event.start_date, event.end_date), event.location].filter(Boolean).join(" · ");
   return (
     <section aria-label="Prochain événement" className="relative z-10 -mt-10 sm:-mt-14">
       <Container>
@@ -77,13 +81,14 @@ function EventBand() {
               <h2 className="mt-3 text-2xl leading-tight sm:text-3xl">{line}.</h2>
               {event.description && <p className="mt-2 text-lg text-white/90">{event.description}</p>}
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Button to={`/evenements/${event.slug}#programme`} variant="light">Découvrir le programme<ArrowRight className="h-4 w-4" aria-hidden /></Button>
+                <Button to={`/evenements/${event.slug}#${postponed ? "report" : "programme"}`} variant="light">{postponed ? "En savoir plus" : "Découvrir le programme"}<ArrowRight className="h-4 w-4" aria-hidden /></Button>
                 <Button to="/partenaires" variant="ghost">Devenir partenaire</Button>
               </div>
             </div>
             <div className="rounded-2xl bg-white/10 p-5 ring-1 ring-white/15">
-              <p className="mb-3 text-sm font-semibold text-white/75">Ouverture dans</p>
-              <Countdown target={event.start_date} />
+              {postponed ? <PostponedBox label={postponed.label} text={postponed.text} /> : <>
+                <p className="mb-3 text-sm font-semibold text-white/75">Ouverture dans</p>
+                <Countdown target={event.start_date} /></>}
               <p className="mt-4 border-t border-white/15 pt-3 font-heading text-sm font-bold text-gold-light">Deux pôles, un seul élan.</p>
             </div>
           </div>

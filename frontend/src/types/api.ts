@@ -4,6 +4,7 @@ export interface SiteSettings {
   site_name: string; phone: string; whatsapp: string; email: string; address: string;
   linkedin: string; facebook: string; instagram: string; footer_text: string;
   legal_information: string; privacy_policy: string;
+  gwe_postponed?: boolean; gwe_postponed_label?: string; gwe_postponed_text?: string;
 }
 export interface EventItem {
   title: string; slug: string; category: string; category_name: string; description: string; audience: string;

@@ -5,6 +5,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Countdown } from "../components/Countdown";
+import { PostponedBox, PostponementNotice, usePostponement } from "../components/Postponement";
 import { ConfigForm, type FieldDef } from "../components/forms/ConfigForm";
 import { Button } from "../components/ui/Button";
 import { Container, Section } from "../components/ui/Container";
@@ -305,8 +306,10 @@ export default function GrandWeekEnd() {
   const rules = useAsync(() => getDocuments("awards_rules"));
   const flyer = useAsync(() => getDocuments("flyer"));
   const heroRef = useRef<HTMLElement>(null);
-  useSeo("Le Grand Week-End du Pôle 2026 – 11 et 12 décembre, The Ground, Diamniadio",
-    "Première édition : ouverture officielle du réseau, Forum du Pôle en quatre panels, Village du Pôle, Business Connect, Marché du terroir et Gala du Pôle, à The Ground, à Diamniadio.",
+  const postponed = usePostponement();
+  useSeo(postponed ? `Le Grand Week-End du Pôle – ${postponed.label}` : "Le Grand Week-End du Pôle 2026 – 11 et 12 décembre, The Ground, Diamniadio",
+    postponed ? `Le Grand Week-End du Pôle est ${postponed.label.charAt(0).toLowerCase() + postponed.label.slice(1)}. ${postponed.text}`
+      : "Première édition : ouverture officielle du réseau, Forum du Pôle en quatre panels, Village du Pôle, Business Connect, Marché du terroir et Gala du Pôle, à The Ground, à Diamniadio.",
     undefined, true, ev.data?.image);
   const { hash } = useLocation();
   useEffect(() => { if (ev.data && hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView(); }, [ev.data, hash]);
@@ -327,6 +330,7 @@ export default function GrandWeekEnd() {
   const bcSec = sec("business-connect"), defis = sec("defis-partenaires"), exp = sec("experiences");
   const benevoles = sec("benevoles"), infos = sec("infos-pratiques");
   const [calendarSentence, ...grading] = paragraphs(calendar?.body ?? "");
+  const when = postponed ? postponed.label : fmtDays(e.start_date, e.end_date);
 
   const nav = [
     { id: "programme", label: "Programme", on: days.length > 0 },
@@ -409,10 +413,10 @@ export default function GrandWeekEnd() {
         <Container className="relative py-12 sm:py-20">
           <div className="grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:items-center">
             <div>
-              {surtitre && <p className="inline-flex rounded-full border border-gold-light/40 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold-light sm:text-sm">{surtitre}</p>}
+              {surtitre && <p className="inline-flex rounded-full border border-gold-light/40 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold-light sm:text-sm">{postponed ? "Première édition" : surtitre}</p>}
               <h1 className="mt-5 text-4xl leading-[1.05] sm:text-5xl lg:text-6xl">{e.title}</h1>
               <div className="mt-6 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-semibold"><CalendarDays className="h-4 w-4 text-gold-light" aria-hidden />{fmtDays(e.start_date, e.end_date)}</span>
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-semibold"><CalendarDays className="h-4 w-4 text-gold-light" aria-hidden />{when}</span>
                 {e.location && <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 font-semibold"><MapPin className="h-4 w-4 text-gold-light" aria-hidden />{e.location}</span>}
               </div>
               <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap">
@@ -424,13 +428,17 @@ export default function GrandWeekEnd() {
               </div>
             </div>
             <div className="rounded-2xl border border-white/15 bg-[#16305a] p-4 sm:p-6">
-              <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-white/70">Ouverture dans</p>
-              <Countdown target={e.start_date} />
+              {postponed ? <PostponedBox label={postponed.label} text={postponed.text} /> : <>
+                <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-white/70">Ouverture dans</p>
+                <Countdown target={e.start_date} /></>}
               <p className="mt-6 border-t border-white/15 pt-4 font-heading text-lg font-bold text-gold-light">{SIGNATURE}</p>
             </div>
           </div>
         </Container>
       </section>
+
+      {postponed && <PostponementNotice label={postponed.label} text={postponed.text} />}
+      {postponed && <EventJsonLd e={e} />}
 
       <SectionNav items={nav} />
 
@@ -446,9 +454,10 @@ export default function GrandWeekEnd() {
       {/* ---- Programme ---- */}
       {days.length > 0 && (
         <Section tone="offwhite" id="programme" className={ANCHOR}>
-          <Eyebrow>Deux journées · The Ground, Diamniadio</Eyebrow>
+          <Eyebrow>{postponed ? "Deux journées · dates à confirmer" : "Deux journées · The Ground, Diamniadio"}</Eyebrow>
           <div className="mb-8"><H2>Le programme en un coup d'œil</H2>
             {themeSentence && <p className="mt-3 max-w-3xl font-heading text-lg font-bold text-green sm:text-xl">{themeSentence}</p>}</div>
+          {postponed && <p className="mb-8 max-w-3xl rounded-xl border border-gold/40 bg-gold/10 p-4 font-semibold">Programme prévu initialement pour les 11 et 12 décembre 2026. L'événement étant {postponed.label.charAt(0).toLowerCase() + postponed.label.slice(1)}, les dates et le programme définitifs seront confirmés prochainement.</p>}
           <ProgramDays days={days} />
           <div className="mt-10 grid gap-3 sm:flex sm:flex-wrap">
             <DocButton doc={dossierDoc} label="Télécharger le dossier de l'événement" />
@@ -463,7 +472,7 @@ export default function GrandWeekEnd() {
           <HexPattern className="text-white/[0.04]" />
           <Container className="relative space-y-10">
             <div className="max-w-3xl">
-              <Eyebrow light>Samedi 12 décembre</Eyebrow>
+              <Eyebrow light>{postponed ? "Deuxième journée · date à confirmer" : "Samedi 12 décembre"}</Eyebrow>
               <H2 light>{award.title}</H2>
               <p className="mt-4 text-lg text-white/85">{award.body}</p>
             </div>
@@ -529,7 +538,7 @@ export default function GrandWeekEnd() {
           <Container className="relative">
             <div className="mx-auto max-w-3xl text-center">
               <Sparkles className="mx-auto mb-4 h-10 w-10 text-gold-light" aria-hidden />
-              <Eyebrow light>Samedi 12 décembre · en soirée</Eyebrow>
+              <Eyebrow light>{postponed ? "Deuxième journée, en soirée · date à confirmer" : "Samedi 12 décembre · en soirée"}</Eyebrow>
               <h2 className="font-heading text-3xl text-gold-light sm:text-5xl">{gala.title}</h2>
               <div className="mx-auto mt-6 h-px w-24 bg-gold/60" />
               <p className="mt-6 text-left text-lg leading-relaxed text-white/90 sm:text-center">{gala.body}</p>
@@ -579,8 +588,9 @@ export default function GrandWeekEnd() {
         <Container className="relative">
           <div className="mx-auto max-w-4xl">
             <div className="mb-8 text-white">
-              <Eyebrow light>{fmtDays(e.start_date, e.end_date)}</Eyebrow>
+              <Eyebrow light>{when}</Eyebrow>
               <H2 light>S'inscrire au Grand Week-End du Pôle</H2>
+              {postponed && <p className="mt-4 rounded-xl bg-white/10 p-4 text-lg font-semibold">L'événement est {postponed.label.charAt(0).toLowerCase() + postponed.label.slice(1)}. Vous pouvez toujours vous inscrire : votre inscription et votre badge vaudront pour la nouvelle date, qui vous sera communiquée par e-mail.</p>}
               <p className="mt-4 text-lg text-white/85">L'inscription donne droit à un badge nominatif valable pour les deux journées. Le Gala du Pôle ne fait pas l'objet d'une inscription : il est accessible sur invitation et par la billetterie commune avec The Ground.</p>
               <p className="mt-3 text-white/85">Dès votre inscription, votre badge (QR code) vous est envoyé par e-mail : présentez-le à l'accueil, sur votre téléphone ou imprimé.</p>
               {places.data?.full && <p className="mt-3 rounded-xl bg-white/10 p-3 font-semibold">La jauge est atteinte : les nouvelles inscriptions sont placées en liste d'attente, sans badge. Si une place se libère, vous recevrez un message distinct.</p>}
@@ -597,4 +607,16 @@ export default function GrandWeekEnd() {
       <MobileCta hero={heroRef} open={registrationOpen} />
     </>
   );
+}
+
+/** Données structurées pour les moteurs de recherche : l'événement est signalé comme reporté (Google affiche « Reporté »). */
+function EventJsonLd({ e }: { e: EventDetail }) {
+  const data = {
+    "@context": "https://schema.org", "@type": "Event", name: e.title, description: e.description,
+    startDate: e.start_date, ...(e.end_date ? { endDate: e.end_date } : {}),
+    eventStatus: "https://schema.org/EventPostponed", eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: e.location, address: { "@type": "PostalAddress", addressLocality: "Diamniadio", addressCountry: "SN" } },
+    organizer: { "@type": "Organization", name: "Urban Hub Connect", url: "https://urbanhubconnect.com" },
+  };
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
 }

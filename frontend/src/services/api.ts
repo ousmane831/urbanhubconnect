@@ -118,7 +118,7 @@ export const getMembershipCategories = () => get<MembershipCategoryItem[]>("/mem
 export const getTiers = () => get<Priced[]>("/partnerships/tiers/");
 export const getPartners = () => get<Partner[]>("/partnerships/partners/");
 export const getPartnerBand = () => get<BandPartner[]>("/partnerships/band/");
-export interface BadgeEvent { title: string; dates: string; location: string }
+export interface BadgeEvent { title: string; dates: string; location: string; postponed?: boolean }
 /** Sans la clé du titulaire (lien reçu par e-mail), l'API ne renvoie aucune identité : owner = false. */
 export type BadgeInfo =
   | { owner: false; event: BadgeEvent }

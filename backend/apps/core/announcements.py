@@ -22,7 +22,7 @@ EXCLUDED = ("rejected", "cancelled")
 DEFAULT_SUBJECT = "Grand Week-End du Pôle : report à une date ultérieure"
 DEFAULT_BODY = (
     "Nous vous informons que le Grand Week-End du Pôle, initialement prévu les 11 et 12 décembre 2026 à The GROUND Dakar "
-    "Diamniadio, est reporté à une date ultérieure.\n\n"
+    "Diamniadio, est reporté au mois de mars 2027.\n\n"
     "Votre inscription et votre badge restent valables : vous n'avez aucune démarche à faire. La nouvelle date vous sera "
     "communiquée par e-mail dès qu'elle sera arrêtée.\n\n"
     "Nous vous prions de nous excuser pour ce changement et vous remercions de votre compréhension."

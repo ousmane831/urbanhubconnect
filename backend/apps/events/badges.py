@@ -136,16 +136,27 @@ def badge_pdf(r):
     return out.getvalue()
 
 
+def postponement():
+    """Libellé du report (« Reporté au mois de mars 2027 ») si le Grand Week-End est reporté, sinon chaîne vide."""
+    from apps.core.models import SiteSettings
+    site = SiteSettings.load()
+    return (site.gwe_postponed_label.strip() or "Date reportée") if site.gwe_postponed else ""
+
+
 def event_info():
+    """Titre, dates et lieu du Grand Week-End. En cas de report, les dates sont remplacées par le libellé du report."""
     e = Event.objects.filter(slug=EVENT_SLUG).first()
+    postponed = postponement()
     if not e:
-        return {"title": "Le Grand Week-End du Pôle", "dates": "", "location": ""}
+        return {"title": "Le Grand Week-End du Pôle", "dates": postponed, "location": "", "postponed": bool(postponed)}
+    if postponed:
+        return {"title": e.title, "dates": postponed, "location": e.location, "postponed": True}
     start, end = timezone.localtime(e.start_date).date(), timezone.localtime(e.end_date).date() if e.end_date else None
     if end and end != start and (end.month, end.year) == (start.month, start.year):
         dates = f"{start.day} et {_date(end)}" if (end - start).days == 1 else f"du {start.day} au {_date(end)}"
     else:
         dates = _date(start)
-    return {"title": e.title, "dates": dates, "location": e.location}
+    return {"title": e.title, "dates": dates, "location": e.location, "postponed": False}
 
 
 def payload(r):
@@ -172,8 +183,13 @@ def send_badge(r):
     contact = f"{frontend_url()}/suivi#aide"
     title = re.sub(r"^(le|la)\s+", "", info["title"], flags=re.I)  # « au Grand Week-End », pas « au Le Grand Week-End »
     title = re.sub(r"\s+\d{4}$", "", title)
-    sentence = (f"Votre inscription au {title}" + (f" des {info['dates']}" if info["dates"] else "")
-                + (f" {_where(info['location'])}," if info["location"] else "") + " est confirmée.")
+    if info.get("postponed"):
+        label = info["dates"]
+        sentence = (f"Votre inscription au {title} est confirmée. L'événement est {label[:1].lower() + label[1:]} : "
+                    "la nouvelle date vous sera communiquée prochainement, et ce badge restera valable.")
+    else:
+        sentence = (f"Votre inscription au {title}" + (f" des {info['dates']}" if info["dates"] else "")
+                    + (f" {_where(info['location'])}," if info["location"] else "") + " est confirmée.")
     from apps.core import dossiers
     footer = dossiers.footer()
     text = (f"Bonjour {r.name},\n\n{sentence}\n\n"
@@ -448,7 +464,7 @@ def send_reminders(limit=40):
     from apps.core import dossiers
     from apps.core.models import SiteSettings
     site = SiteSettings.load()
-    if not site.reminder_enabled:
+    if not site.reminder_enabled or site.gwe_postponed:  # jamais de rappel avec les anciennes dates
         return 0
     info, sent = event_info(), 0
     title = re.sub(r"\s+\d{4}$", "", re.sub(r"^(le|la)\s+", "", info["title"], flags=re.I))

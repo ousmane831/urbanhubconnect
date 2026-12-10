@@ -2,6 +2,7 @@ import { Download, ImagePlus, Move, RotateCcw, Share2, ShieldCheck, Trash2, User
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import logoSrc from "../assets/logo.png";
+import { usePostponement } from "../components/Postponement";
 import { Container } from "../components/ui/Container";
 import { clampPhoto, draw, FORMATS, loadFonts, W, type Format, type PhotoState } from "../features/events/jySeraiCanvas";
 import { useSeo } from "../hooks/useSeo";
@@ -21,6 +22,10 @@ const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, ko) => {
 export default function JySerai() {
   useSeo("J'y serai ! – Grand Week-End du Pôle", "Créez votre visuel « J'y serai ! » pour le Grand Week-End du Pôle et partagez-le sur vos réseaux.");
   const [params] = useSearchParams();
+  // Événement reporté : le visuel annonce la nouvelle période (« Mars 2027 »), jamais les dates d'origine
+  const postponed = usePostponement();
+  const newDates = postponed ? postponed.label.replace(/^Report[ée]+\s*(au mois de|au|à|en)?\s*/i, "").replace(/^./, (c) => c.toUpperCase()) : "";
+  const eventInfo = postponed ? { ...DEFAULT_EVENT, dates: newDates || "Nouvelle date à venir" } : DEFAULT_EVENT;
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [logo, setLogo] = useState<HTMLImageElement | null>(null);
@@ -51,8 +56,8 @@ export default function JySerai() {
 
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
-    if (ctx && ready) draw(ctx, { logo, photo, name, detail, format, ...DEFAULT_EVENT });
-  }, [logo, photo, name, detail, format, ready]);
+    if (ctx && ready) draw(ctx, { logo, photo, name, detail, format, ...eventInfo });
+  }, [logo, photo, name, detail, format, ready, eventInfo.dates]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = async (file?: File) => {
     setError("");
@@ -90,7 +95,8 @@ export default function JySerai() {
     const b = await blob(); if (!b) return;
     try {
       await navigator.share({ files: [new File([b], fileName(format), { type: "image/png" })], title: "J'y serai !",
-        text: "J'y serai au Grand Week-End du Pôle, les 11 et 12 décembre 2026 à The Ground, à Diamniadio ! urbanhubconnect.com" });
+        text: postponed ? `J'y serai au Grand Week-End du Pôle (${eventInfo.dates}) à The Ground, à Diamniadio ! urbanhubconnect.com`
+          : "J'y serai au Grand Week-End du Pôle, les 11 et 12 décembre 2026 à The Ground, à Diamniadio ! urbanhubconnect.com" });
     } catch { /* partage annulé : rien à faire */ }
   };
 

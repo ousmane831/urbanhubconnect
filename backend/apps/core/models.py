@@ -55,6 +55,16 @@ class SiteSettings(models.Model):
     reminder_text = models.TextField(
         "informations pratiques du rappel", blank=True,
         help_text="Seules les informations pratiques approuvées (accès, accueil…). Le lieu, les dates et le badge sont ajoutés automatiquement.")
+    # Report du Grand Week-End : bandeau sur tout le site, page de l'événement, accueil, badge et e-mails ; rappel suspendu.
+    gwe_postponed = models.BooleanField(
+        "Grand Week-End reporté", default=False,
+        help_text="Affiche l'annonce du report sur le site, retire le compte à rebours, remplace les dates du badge et suspend le rappel.")
+    gwe_postponed_label = models.CharField(
+        "report : nouvelle période", max_length=120, default="Reporté au mois de mars 2027",
+        help_text="Affiché à la place des dates (bandeau, page de l'événement, badge). Ex. « Reporté au 20 et 21 mars 2027 ».")
+    gwe_postponed_text = models.TextField(
+        "report : message", default="La nouvelle date vous sera communiquée prochainement. Votre inscription est conservée : "
+                                     "vous n'avez aucune démarche à faire.")
     charter_countersign_name = models.CharField("Chartes : nom du signataire pour le réseau", max_length=150, blank=True)
     charter_countersign_title = models.CharField("Chartes : qualité du signataire pour le réseau", max_length=150, blank=True)
     charter_countersign_image = models.ImageField("Chartes : signature du réseau (image)", upload_to="settings/", blank=True,

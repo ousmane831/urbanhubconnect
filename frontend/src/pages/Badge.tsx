@@ -90,7 +90,7 @@ export default function Badge() {
               </div>
 
               <div className="space-y-4 border-t border-navy/10 px-6 py-5">
-                {!!d.days.length && (
+                {!!d.days.length && !d.event.postponed && (
                   <div>
                     <h2 className="text-sm font-bold uppercase tracking-wider text-navy/60">Jours prévus</h2>
                     <ul className="mt-2 space-y-1.5 text-[15px]">
